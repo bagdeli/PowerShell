@@ -1,0 +1,10 @@
+*.pfx
+*.p12
+*.key
+*.cer
+*.crt
+*.pem
+*.csv
+*.log
+*.txt
+*.ldf
