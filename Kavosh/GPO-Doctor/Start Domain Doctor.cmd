@@ -1,0 +1,16 @@
+@echo off
+setlocal
+set "DoctorPS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if defined PROCESSOR_ARCHITEW6432 set "DoctorPS=%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+if not exist "%DoctorPS%" (
+  echo Built-in Windows PowerShell is unavailable. No software was installed.
+  pause
+  exit /b 1
+)
+"%DoctorPS%" -NoLogo -NoProfile -File "%~dp0Invoke-KavoshGpoDoctor.ps1" %*
+set "DoctorExit=%ERRORLEVEL%"
+if not "%DoctorExit%"=="0" (
+  echo The script could not finish. Check local policy and the error above.
+  pause
+)
+exit /b %DoctorExit%

@@ -1,0 +1,25 @@
+Kavosh Etela'at Radin Parsian | KIRP 2.1.0 | Evidence handling record
+Complete outside the case directory. Use UTC and record any clock discrepancy.
+
+Incident / evidence ID:
+Authority / scope:
+Operator and witness:
+Host / asset tag / location:
+Collection start / finish:
+Reference clock / observed offset:
+Package SHA-256 / trusted source:
+Command / parameters / mode:
+Offline kit Files.csv approved SHA-256 (if used):
+Scan engine / signature date / review owner:
+Case folder:
+Exit code / gaps / interruptions:
+Manifest SHA-256 recorded at source:
+Containment and other changes made:
+Original storage / access restrictions:
+Retention / legal hold:
+
+Transfer record (repeat for each handoff)
+UTC | From | To | Method | Destination | Verification result | Signatures
+
+Analysis copy ID / custodian:
+Notes:

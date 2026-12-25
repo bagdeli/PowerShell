@@ -1,0 +1,262 @@
+﻿<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>EXAMPLE-CLIENT01 | Kavosh Domain Doctor</title><style>:root{--ink:#132a45;--navy:#03265c;--blue:#0258f5;--line:#dce4ef;--muted:#52677f;--red:#a12c27;--green:#066750;--gold:#865013;--paper:#f3f6fa}
+*{box-sizing:border-box}
+html{scroll-padding-top:84px}
+body{margin:0;color:var(--ink);background:var(--paper);font:14px/1.48 "Segoe UI",Arial,sans-serif}
+a{color:#044dc5;text-decoration:none}
+a:hover{text-decoration:underline}
+button,input,select{font:inherit}
+button{cursor:pointer}
+h1,h2,h3,p{margin:0}
+strong,h1,h2,h3{font-weight:650}
+header{background:white;border-top:5px solid var(--blue)}
+.wrap{width:93%;max-width:1510px;margin:auto}
+.brand,.top,.toolbar,.stats,.titlebar,.pair,.subtle,.nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top,.titlebar,.subtle{justify-content:space-between}
+.top{min-height:110px;padding:20px 0}
+.brand img{width:56px;height:68px}
+.brand strong{display:block;color:var(--navy);font-size:20px;letter-spacing:-.4px}
+.brand small{color:var(--muted)}
+.stamp{text-align:right;font-size:13px;color:var(--muted)}
+.stamp b{color:var(--navy)}
+.hero{background:var(--navy);color:white;padding:22px 0 28px}
+.hero h1{font-size:30px;letter-spacing:-.8px;line-height:1.25;overflow-wrap:anywhere}
+.hero p{color:#c3d6f5;margin:6px 0 0}
+.label,.over{font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
+.over{color:#b4d2ff;margin-bottom:6px}
+.label{color:#326398}
+.hero button{background:transparent;color:#fff;border:1px solid #769dd4;border-radius:6px;padding:8px 14px}
+.stats{gap:12px;margin:20px auto}
+.stat{flex:1 1 155px;display:block;background:#fff;border:1px solid var(--line);border-radius:9px;padding:14px 18px;min-height:101px;color:var(--muted);font-size:13px}
+.stat b{display:block;color:var(--navy);font-size:29px;font-weight:650;line-height:1.22}
+.stat .bar{height:3px;background:#dce7fa;margin-top:12px;border-radius:4px}
+.bar i{display:block;height:100%;border-radius:4px;background:var(--blue)}
+.stat.alert b{color:var(--red)}
+.stat.alert i{background:#ce4d42}
+.stat.caution b{color:var(--gold)}
+.stat.caution i{background:#dd952c}
+nav{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;box-shadow:0 2px 6px #09193208}
+.nav{flex-wrap:nowrap;overflow-x:auto;gap:26px}
+.nav a{white-space:nowrap;display:block;font-size:13px;font-weight:600;color:var(--navy);padding:15px 0;border-bottom:3px solid transparent}
+.nav a:hover,.nav a:focus{color:var(--blue);text-decoration:none;border-color:var(--blue)}
+main{padding-bottom:18px}
+.panel,.focus,.band{background:white;border:1px solid var(--line);border-radius:10px;margin:15px 0;padding:19px 22px;min-width:0}
+.band{border-left:4px solid var(--blue)}
+.focus{border-top:3px solid var(--navy)}
+.focus h2,.band h2{color:var(--navy);font-size:19px;margin-bottom:6px}
+.focus ol{margin:13px 0 0;padding-left:23px}
+.focus li+li{margin-top:9px}
+.note,.panel p,.band p{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.panel p{margin:9px 0 12px}
+.toolbar{margin:17px 0;gap:10px}
+.toolbar input,.toolbar button,.toolbar select{background:#fff;border:1px solid #c6d3e6;color:var(--navy);padding:9px 13px;border-radius:6px}
+.toolbar input{flex:1 1 250px;min-width:0}
+.toolbar button:hover{border-color:var(--blue)}
+.pair{align-items:stretch;gap:15px}
+.pair>div{flex:1 1 360px;margin:0}
+.row{display:flex;gap:12px;align-items:flex-start;border-top:1px solid #e8edf5;padding:15px 0}
+.row:first-of-type{margin-top:12px}
+.row:last-child{padding-bottom:0}
+.row h3{font-size:15px}
+.row p{margin:5px 0}
+.row code{font:11px Consolas,monospace;color:#516889}
+.row .action{color:var(--navy)}
+.row>div{min-width:0}
+.section-title{font-size:21px;color:var(--navy);margin:29px 0 10px;letter-spacing:-.25px}
+summary{cursor:pointer;font-size:16px;font-weight:650;color:var(--navy);overflow-wrap:anywhere}
+.count{display:inline-block;font-size:12px;border-radius:15px;background:#edf3fb;padding:1px 9px;margin-left:8px;color:#29486e;font-variant-numeric:tabular-nums}
+.scroll{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:7px;margin-top:12px}
+table{width:100%;font-size:13px;text-align:left;border-spacing:0;border-collapse:separate;font-variant-numeric:tabular-nums}
+thead th{background:#eef3fb;color:#28486f;position:sticky;top:0;z-index:1;font-size:12px}
+td,th{padding:10px 12px;border-bottom:1px solid #e3eaf3;vertical-align:top;min-width:83px;max-width:570px;overflow-wrap:anywhere;white-space:pre-line}
+th{white-space:nowrap;cursor:pointer}
+td{min-width:108px}
+td.wide{min-width:245px}
+tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#fafbfd}
+tbody tr:hover{background:#edf5ff}
+.tag{display:inline-block;font-size:11px;text-transform:uppercase;font-weight:700;letter-spacing:.28px;padding:3px 8px;line-height:1.45;border-radius:5px;color:#344e75;background:#edf2f9;white-space:normal;word-break:normal;overflow-wrap:normal}
+.good{color:var(--green);background:#dcf4ea}
+.bad{color:var(--red);background:#ffe5e1}
+.warn{color:var(--gold);background:#fff0d4}
+.unknown{background:#eceafa;color:#574299}
+.changes{font-size:13px;color:var(--muted)}
+.subtle{padding:22px 0;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.subtle img{width:28px;height:36px}
+.subtle strong{font-size:14px;color:var(--navy)}
+[hidden]{display:none!important}
+
+@media(max-width:680px){.stamp{text-align:left}
+.brand strong{font-size:17px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat{padding:12px;min-height:auto}
+.stat b{font-size:23px}
+.panel,.band,.focus{padding:14px}
+.hero h1{font-size:25px}
+.hero{padding:17px 0}
+.nav{gap:19px}
+.row{display:block}
+.row h3{margin-top:6px}
+.wide{min-width:184px}
+.wrap{width:94%}
+.toolbar input{flex-basis:100%}
+}
+
+@media print{@page{size:A4 landscape;margin:10mm}
+body{background:white;color:#111;font-size:10pt}
+.wrap{width:100%}
+nav,.toolbar,button,.bar{display:none!important}
+.hero,.hero p,.over{background:white;color:var(--navy)}
+.hero,.top{min-height:0;padding:5px 0}
+.hero h1{font-size:19pt}
+.stat{min-height:0;padding:5px}
+.stat b{font-size:16pt}
+.panel,.focus,.band{padding:7px;margin:8px 0}
+.scroll{max-height:none;overflow:visible}
+table{table-layout:fixed;font-size:7.5pt}
+td,th,td.wide{min-width:0;max-width:none;white-space:normal;overflow-wrap:anywhere;padding:4px;position:static}
+.tag{font-size:7pt;overflow-wrap:anywhere;padding:1px}
+.panel summary,h2{break-after:avoid}
+.row,tr{break-inside:avoid}
+.panel>div{display:block!important}
+thead{display:table-header-group}
+.pair{display:block}
+.pair>div{margin:8px 0}
+}
+thead th[aria-sort="ascending"]:after{content:" \2191"}
+thead th[aria-sort="descending"]:after{content:" \2193"}
+</style></head><body>
+<header><div class="wrap top"><div class="brand"><img src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJLYXZvc2giPgogIDxyZWN0IHg9IjEiIHk9IjEiIHdpZHRoPSI2MiIgaGVpZ2h0PSI2MiIgcng9IjE0IiBmaWxsPSIjMTAyYzQ4Ii8+CiAgPHBhdGggZD0iTTE1IDEzaDh2MzhoLTh6TTI3IDMybDE1LTE5aDEwTDM2IDMybDE2IDE5SDQyWiIgZmlsbD0iI2ZmZiIvPgogIDxjaXJjbGUgY3g9IjQ4IiBjeT0iMzIiIHI9IjUiIGZpbGw9IiMzNWQ4YjUiLz4KPC9zdmc+Cg==' alt='Kavosh'><div><strong>Kavosh Etela&#39;at Radin Parsian</strong><small>Kavosh Domain Doctor &nbsp; / &nbsp; Version 3.1.0</small></div></div>
+<div class="stamp"><b>SIMULATED EXAMPLE</b><br>Report generated 2026-12-25 22:05:59Z<br>Confidential &middot; Internal IT use</div></div></header>
+<div class="hero"><div class="wrap titlebar"><div><div class="over">Domain health report</div><h1>EXAMPLE-CLIENT01</h1><p>example.test &nbsp; / &nbsp; Windows 11 Enterprise (simulated) &nbsp; / &nbsp; EXAMPLE\Alex</p></div><button id="print">Print full report</button></div></div>
+<nav><div class="wrap nav"><a href="#overview">Overview</a><a href="#findings">Findings</a><a href="#controllers">Controllers</a><a href="#replication">Replication</a><a href="#membership">Membership</a><a href="#policy">Group Policy</a><a href="#host">Host &amp; network</a><a href="#logs">Events</a><a href="#coverage">Coverage</a><a href="#actions">Actions</a></div></nav>
+<main class="wrap" id="overview">
+<div class="stats"><a class='stat alert' href='#findings'><b>3</b>Critical findings<div class='bar'><i style='width:50%'></i></div></a><a class='stat caution' href='#findings'><b>3</b>Warnings<div class='bar'><i style='width:50%'></i></div></a><a class='stat ' href='#controllers'><b>2 / 3</b>Verified LDAP endpoints<div class='bar'><i style='width:67%'></i></div></a><a class='stat alert' href='#replication'><b>1</b>Failed replication pairs<div class='bar'><i style='width:50%'></i></div></a><a class='stat alert' href='#membership'><b>3</b>Membership differences<div class='bar'><i style='width:60%'></i></div></a><a class='stat caution' href='#coverage'><b>4</b>Unknown checks<div class='bar'><i style='width:44%'></i></div></a></div>
+<div class="pair"><div class="focus"><h2>Investigate failed checks</h2><p class="note">5 failed checks &middot; 3 critical findings &middot; 3 warnings</p><ol><li><strong>Controllers disagree on group membership</strong> (3)<br><span class='note'>Compare the affected group on the listed controllers, then check inbound replication, recent changes and Global Catalog availability. A difference alone does not establish its cause.</span></li><li><strong>Inbound replication returned an error</strong> <br><span class='note'>Review this connection and the destination Directory Service log.</span></li><li><strong>Expected membership was absent on a readable controller</strong> <br><span class='note'>Confirm the account, group SID and intended nesting. Review replication before changing membership.</span></li><li><strong>Group Policy extension processing failed</strong> <br><span class='note'>Check the extension named in the event and the Group Policy operational log at the same time.</span></li></ol></div>
+<div class="band"><div class="label">Scope and interpretation</div><h2>4 unknown &middot; 0 skipped</h2><p>Synthetic illustration only. This report uses invented servers, groups and events. It describes no live system.</p><p>Event logs &middot; 0 partial / 0 unknown / 0 skipped. Drive actions &middot; 0 warnings / 0 unknown. Partial stages &middot; 0.</p><br>
+<p>Membership compares the same account on each controller in its home domain. A failed read is unknown. A single readable copy cannot prove agreement between servers.</p><br>
+<p>Replication is read from the destination for each incoming partner and partition. A dash means no observation. <a href="#coverage">Inspect coverage</a></p></div></div>
+<div class="toolbar"><input id="search" type="search" aria-label="Search all tables and findings" placeholder="Search a controller, user, group, event ID or policy">
+<select id="level" aria-label="Status filter"><option value="">All statuses</option><option value="bad">Failures and differences</option><option value="warn">Warnings and exclusions</option><option value="unknown">Incomplete or skipped</option><option value="good">Successful observations</option></select>
+<button id="clear">Clear</button><button id="open">Expand all</button><button id="close">Collapse all</button><span class="note" id="n" aria-live="polite">All observations</span></div>
+<section data-group><details id="findings" class="panel" open><summary>Findings and next steps <span class="count">6</span></summary>
+<article class='row'><span class='tag bad'>Critical</span><div><h3>Controllers disagree on group membership</h3><code>GROUP_DIVERGENCE</code><p>Computer / Effective in example.test: 1 different groups. See Membership for present, absent and unreadable controllers.</p><p class='action'><strong>Next step</strong> &nbsp; Compare the affected group on the listed controllers, then check inbound replication, recent changes and Global Catalog availability. A difference alone does not establish its cause.</p></div></article><article class='row'><span class='tag bad'>Critical</span><div><h3>Controllers disagree on group membership</h3><code>GROUP_DIVERGENCE</code><p>User / Effective in example.test: 1 different groups. See Membership for present, absent and unreadable controllers.</p><p class='action'><strong>Next step</strong> &nbsp; Compare the affected group on the listed controllers, then check inbound replication, recent changes and Global Catalog availability. A difference alone does not establish its cause.</p></div></article><article class='row'><span class='tag bad'>Critical</span><div><h3>Inbound replication returned an error</h3><code>REPLICATION_ERROR</code><p>dc01.example.test to dc02.example.test, last error 1722.</p><p class='action'><strong>Next step</strong> &nbsp; Review this connection and the destination Directory Service log.</p></div></article><article class='row'><span class='tag warn'>Warning</span><div><h3>Group Policy extension processing failed</h3><code>EVENT_1085</code><p>Microsoft-Windows-GroupPolicy / 1 recorded, latest 2026-12-01 09:00:00Z. Extensions: Registry (1)</p><p class='action'><strong>Next step</strong> &nbsp; Check the extension named in the event and the Group Policy operational log at the same time.</p></div></article><article class='row'><span class='tag warn'>Warning</span><div><h3>Expected membership was absent on a readable controller</h3><code>EXPECTED_GROUP_GAP</code><p>User / Project / dc02.example.test</p><p class='action'><strong>Next step</strong> &nbsp; Confirm the account, group SID and intended nesting. Review replication before changing membership.</p></div></article><article class='row'><span class='tag warn'>Warning</span><div><h3>Controllers disagree on group membership</h3><code>GROUP_DIVERGENCE</code><p>User / Direct in example.test: 1 different groups. See Membership for present, absent and unreadable controllers.</p><p class='action'><strong>Next step</strong> &nbsp; Compare the affected group on the listed controllers, then check inbound replication, recent changes and Global Catalog availability. A difference alone does not establish its cause.</p></div></article></details>
+<details class='panel' id='investigate' open><summary>Checks requiring review <span class='count'>5</span></summary><div class='scroll' tabindex='0'><table><thead><tr><th scope='col'>Area</th><th scope='col'>Check</th><th scope='col'>Status</th><th scope='col'>Value</th></tr></thead><tbody><tr><td>Membership</td><td>User / Effective</td><td><span class='tag bad'>FAIL</span></td><td class='wide'>2 of 3 readable. 1 differences. 1 unavailable.</td></tr><tr><td>Membership</td><td>User / Direct</td><td><span class='tag bad'>FAIL</span></td><td class='wide'>2 of 3 readable. 1 differences. 1 unavailable.</td></tr><tr><td>Membership</td><td>Computer / Effective</td><td><span class='tag bad'>FAIL</span></td><td class='wide'>2 of 3 readable. 1 differences. 1 unavailable.</td></tr><tr><td>Expected membership</td><td>User / Project</td><td><span class='tag bad'>FAIL</span></td><td class='wide'>1 present, 1 absent, 1 indeterminate. Verify the group SID on each copy.</td></tr><tr><td>Replication</td><td>example.test / inbound evidence</td><td><span class='tag bad'>FAIL</span></td><td class='wide'>2 of 3 DCs with usable neighbor metadata. Age threshold: 240 minutes.</td></tr></tbody></table></div></details>
+<details class='panel' id='drift'><summary>Changes from the selected baseline <span class='count'>0</span></summary><p>Differences reflect changes in visibility as well as changes in state. Only populated with a baseline.</p><p>No records available for this run.</p></details>
+</section>
+<section data-group id="controllers"><h2 class="section-title">Domain controllers</h2>
+<details class='panel' id='dc-table' open><summary>Readiness and services <span class='count'>3</span></summary><p>Clock is an estimated offset in seconds. Latency is elapsed LDAP request time, including initial binding where applicable. Initial sync is independent of ongoing replication.</p><div class='scroll' tabindex='0'><table><thead><tr><th scope='col'>DC</th><th scope='col'>Domain</th><th scope='col'>Site</th><th scope='col'>Mode</th><th scope='col'>LDAP</th><th scope='col'>Initial Sync</th><th scope='col'>GC</th><th scope='col'>Clock Seconds</th><th scope='col'>SYSVOL</th><th scope='col'>NETLOGON</th><th scope='col'>Replication</th><th scope='col'>Inbound</th><th scope='col'>Connection Failures</th><th scope='col'>Queue</th><th scope='col'>FSMO</th><th scope='col'>Port Failures</th><th scope='col'>Latency Ms</th></tr></thead><tbody><tr><td>dc01.example.test</td><td>example.test</td><td>HQ</td><td>Writable</td><td><span class='tag good'>PASS</span></td><td><span class='tag good'>PASS</span></td><td><span class='tag good'>Ready</span></td><td>0.6</td><td><span class='tag good'>PASS</span></td><td><span class='tag good'>PASS</span></td><td><span class='tag good'>PASS</span></td><td>1</td><td>0</td><td>0</td><td>Unknown</td><td>&mdash;</td><td>12</td></tr><tr><td>dc02.example.test</td><td>example.test</td><td>HQ</td><td>Writable</td><td><span class='tag good'>PASS</span></td><td><span class='tag good'>PASS</span></td><td><span class='tag good'>Ready</span></td><td>0.6</td><td><span class='tag good'>PASS</span></td><td><span class='tag good'>PASS</span></td><td><span class='tag bad'>FAIL</span></td><td>1</td><td>0</td><td>0</td><td>Unknown</td><td>&mdash;</td><td>12</td></tr><tr><td>dc03.example.test</td><td>example.test</td><td>HQ</td><td>Writable</td><td><span class='tag unknown'>UNKNOWN</span></td><td><span class='tag unknown'>UNKNOWN</span></td><td><span class='tag unknown'>Unknown</span></td><td>&mdash;</td><td><span class='tag unknown'>UNKNOWN</span></td><td><span class='tag unknown'>UNKNOWN</span></td><td><span class='tag unknown'>UNKNOWN</span></td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>Unknown</td><td>&mdash;</td><td>&mdash;</td></tr></tbody></table></div></details>
+<details class='panel' id='roles'><summary>Reported FSMO role owners <span class='count'>0</span></summary><p>Only observed owners in queried domains are listed.</p><p>No records available for this run.</p></details>
+<details class='panel' id='replication' open><summary>Inbound replication by partner and partition <span class='count'>2</span></summary><p>Each row is a directed relationship. Confirm timing against site-link schedules. A queue is a snapshot, not a backlog trend.</p><div class='scroll' tabindex='0'><table><thead><tr><th scope='col'>Source</th><th scope='col'>Destination</th><th scope='col'>Partition</th><th scope='col'>Status</th><th scope='col'>Last Success UTC</th><th scope='col'>Age Minutes</th><th scope='col'>Attempt UTC</th><th scope='col'>Failures</th><th scope='col'>Code</th><th scope='col'>Message</th></tr></thead><tbody><tr><td>dc01.example.test</td><td>dc02.example.test</td><td class='wide'>DC=example,DC=test</td><td><span class='tag bad'>FAIL</span></td><td>2026-12-01 02:00:00Z</td><td>480</td><td>2026-12-01 09:55:00Z</td><td>4</td><td>1722</td><td class='wide'>Example RPC error</td></tr><tr><td>dc02.example.test</td><td>dc01.example.test</td><td class='wide'>DC=example,DC=test</td><td><span class='tag good'>PASS</span></td><td>2026-12-01 09:45:00Z</td><td>15</td><td>2026-12-01 09:45:00Z</td><td>0</td><td>0</td><td class='wide'>&mdash;</td></tr></tbody></table></div></details>
+<details class='panel' id='dcevents'><summary>Controller logs, connection errors and DFSR state <span class='count'>0</span></summary><p>Recent warnings and errors are historical evidence. Check for subsequent recovery and review skipped logs.</p><p>No records available for this run.</p></details>
+</section>
+<section data-group id="membership"><h2 class="section-title">Identity and membership</h2>
+<details class='panel' id='matrix' open><summary>Controller membership matrix <span class='count'>5</span></summary><p>Differences appear first. Present and absent refer to the visible group set for this exact account. Outside scope denotes a different account domain.</p><div class='scroll' tabindex='0'><table><thead><tr><th scope='col'>Account</th><th scope='col'>Kind</th><th scope='col'>Group</th><th scope='col'>Status</th><th scope='col'>dc01.example.test</th><th scope='col'>dc02.example.test</th><th scope='col'>dc03.example.test</th></tr></thead><tbody><tr><td>Computer</td><td>Effective</td><td class='wide'>Project</td><td><span class='tag bad'>DIFFERENT</span></td><td><span class='tag good'>Present</span></td><td><span class='tag bad'>Absent</span></td><td><span class='tag unknown'>Unknown</span></td></tr><tr><td>User</td><td>Direct</td><td class='wide'>CN=Project,DC=example,DC=test</td><td><span class='tag bad'>DIFFERENT</span></td><td><span class='tag good'>Present</span></td><td><span class='tag bad'>Absent</span></td><td><span class='tag unknown'>Unknown</span></td></tr><tr><td>User</td><td>Effective</td><td class='wide'>Project</td><td><span class='tag bad'>DIFFERENT</span></td><td><span class='tag good'>Present</span></td><td><span class='tag bad'>Absent</span></td><td><span class='tag unknown'>Unknown</span></td></tr><tr><td>Computer</td><td>Effective</td><td class='wide'>Domain Computers</td><td><span class='tag unknown'>PARTIAL</span></td><td><span class='tag good'>Present</span></td><td><span class='tag good'>Present</span></td><td><span class='tag unknown'>Unknown</span></td></tr><tr><td>User</td><td>Effective</td><td class='wide'>Domain Users</td><td><span class='tag unknown'>PARTIAL</span></td><td><span class='tag good'>Present</span></td><td><span class='tag good'>Present</span></td><td><span class='tag unknown'>Unknown</span></td></tr></tbody></table></div></details>
+<details class='panel' id='expected' open><summary>Expected group membership <span class='count'>3</span></summary><p>For an exact test use -ExpectedUserGroup or -ExpectedComputerGroup. Effective security, primary group, direct links and recorded policy state are separate observations.</p><div class='scroll' tabindex='0'><table><thead><tr><th scope='col'>Account</th><th scope='col'>Requested</th><th scope='col'>DC</th><th scope='col'>Group</th><th scope='col'>SID</th><th scope='col'>Direct</th><th scope='col'>Primary</th><th scope='col'>Effective</th><th scope='col'>Policy</th><th scope='col'>Status</th><th scope='col'>Detail</th></tr></thead><tbody><tr><td>User</td><td>Project</td><td>dc01.example.test</td><td class='wide'>Project</td><td>S-1-5-21-1001-1002-1003-1200</td><td>Yes</td><td>No</td><td>Yes</td><td>No</td><td><span class='tag good'>PASS</span></td><td class='wide'>&mdash;</td></tr><tr><td>User</td><td>Project</td><td>dc02.example.test</td><td class='wide'>Project</td><td>S-1-5-21-1001-1002-1003-1200</td><td>No</td><td>No</td><td>No</td><td>No</td><td><span class='tag warn'>WARN</span></td><td class='wide'>Expected security membership absent from this snapshot.</td></tr><tr><td>User</td><td>Project</td><td>dc03.example.test</td><td class='wide'>&mdash;</td><td>&mdash;</td><td>Unknown</td><td>Unknown</td><td>Unknown</td><td>Unknown</td><td><span class='tag unknown'>UNKNOWN</span></td><td class='wide'>RuntimeException: DC not readable.</td></tr></tbody></table></div></details>
+<details class='panel' id='account' open><summary>Account state on each controller <span class='count'>6</span></summary><p>Effective memberships are computed security SIDs. Direct counts are visible memberOf links and exclude the primary group. Compare identities before interpreting differences.</p><div class='scroll' tabindex='0'><table><thead><tr><th scope='col'>Account</th><th scope='col'>DC</th><th scope='col'>Status</th><th scope='col'>Effective Count</th><th scope='col'>Direct Count</th><th scope='col'>Identity</th><th scope='col'>Enabled</th><th scope='col'>Locked</th><th scope='col'>Password Expired</th><th scope='col'>Password Set UTC</th><th scope='col'>Password Expiry UTC</th><th scope='col'>Account Expiry UTC</th><th scope='col'>Primary Group</th><th scope='col'>SID</th><th scope='col'>Object Guid</th><th scope='col'>DN</th><th scope='col'>Observed UTC</th><th scope='col'>Detail</th></tr></thead><tbody><tr><td>User</td><td>dc01.example.test</td><td><span class='tag good'>READ</span></td><td>2</td><td>1</td><td>Alex</td><td><span class='tag '>True</span></td><td><span class='tag '>False</span></td><td><span class='tag '>False</span></td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>S-1-5-21-1001-1002-1003-513</td><td>S-1-5-21-1001-1002-1003-1101</td><td>guid-Alex</td><td class='wide'>CN=Alex,DC=example,DC=test</td><td>2026-12-25 22:05:59Z</td><td class='wide'>&mdash;</td></tr><tr><td>User</td><td>dc02.example.test</td><td><span class='tag good'>READ</span></td><td>1</td><td>0</td><td>Alex</td><td><span class='tag '>True</span></td><td><span class='tag '>False</span></td><td><span class='tag '>False</span></td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>S-1-5-21-1001-1002-1003-513</td><td>S-1-5-21-1001-1002-1003-1101</td><td>guid-Alex</td><td class='wide'>CN=Alex,DC=example,DC=test</td><td>2026-12-25 22:05:59Z</td><td class='wide'>&mdash;</td></tr><tr><td>User</td><td>dc03.example.test</td><td><span class='tag unknown'>UNKNOWN</span></td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td><span class='tag unknown'>Unknown</span></td><td><span class='tag unknown'>Unknown</span></td><td><span class='tag unknown'>Unknown</span></td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td class='wide'>&mdash;</td><td>2026-12-25 22:05:59Z</td><td class='wide'>RuntimeException: No verified RootDSE response for this controller.</td></tr><tr><td>Computer</td><td>dc01.example.test</td><td><span class='tag good'>READ</span></td><td>2</td><td>0</td><td>CLIENT01$</td><td><span class='tag '>True</span></td><td><span class='tag '>False</span></td><td><span class='tag '>False</span></td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>S-1-5-21-1001-1002-1003-515</td><td>S-1-5-21-1001-1002-1003-1102</td><td>guid-CLIENT01$</td><td class='wide'>CN=CLIENT01$,DC=example,DC=test</td><td>2026-12-25 22:05:59Z</td><td class='wide'>&mdash;</td></tr><tr><td>Computer</td><td>dc02.example.test</td><td><span class='tag good'>READ</span></td><td>1</td><td>0</td><td>CLIENT01$</td><td><span class='tag '>True</span></td><td><span class='tag '>False</span></td><td><span class='tag '>False</span></td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>S-1-5-21-1001-1002-1003-515</td><td>S-1-5-21-1001-1002-1003-1102</td><td>guid-CLIENT01$</td><td class='wide'>CN=CLIENT01$,DC=example,DC=test</td><td>2026-12-25 22:05:59Z</td><td class='wide'>&mdash;</td></tr><tr><td>Computer</td><td>dc03.example.test</td><td><span class='tag unknown'>UNKNOWN</span></td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td><span class='tag unknown'>Unknown</span></td><td><span class='tag unknown'>Unknown</span></td><td><span class='tag unknown'>Unknown</span></td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td class='wide'>&mdash;</td><td>2026-12-25 22:05:59Z</td><td class='wide'>RuntimeException: No verified RootDSE response for this controller.</td></tr></tbody></table></div></details>
+<details class='panel' id='differences'><summary>Group identifiers and controller lists <span class='count'>5</span></summary><p>Effective groups use SID keys. Direct links use distinguished names and may also reflect a renamed group. An unreadable controller is never counted as absent.</p><div class='scroll' tabindex='0'><table><thead><tr><th scope='col'>Account</th><th scope='col'>Kind</th><th scope='col'>Group</th><th scope='col'>Key</th><th scope='col'>Status</th><th scope='col'>Present</th><th scope='col'>Absent</th><th scope='col'>Unknown</th></tr></thead><tbody><tr><td>Computer</td><td>Effective</td><td class='wide'>Project</td><td>S-1-5-21-1001-1002-1003-1200</td><td><span class='tag bad'>DIFFERENT</span></td><td>dc01.example.test</td><td>dc02.example.test</td><td>dc03.example.test</td></tr><tr><td>User</td><td>Direct</td><td class='wide'>CN=Project,DC=example,DC=test</td><td>CN=Project,DC=example,DC=test</td><td><span class='tag bad'>DIFFERENT</span></td><td>dc01.example.test</td><td>dc02.example.test</td><td>dc03.example.test</td></tr><tr><td>User</td><td>Effective</td><td class='wide'>Project</td><td>S-1-5-21-1001-1002-1003-1200</td><td><span class='tag bad'>DIFFERENT</span></td><td>dc01.example.test</td><td>dc02.example.test</td><td>dc03.example.test</td></tr><tr><td>Computer</td><td>Effective</td><td class='wide'>Domain Computers</td><td>S-1-5-21-1001-1002-1003-515</td><td><span class='tag unknown'>PARTIAL</span></td><td>dc01.example.test, dc02.example.test</td><td>&mdash;</td><td>dc03.example.test</td></tr><tr><td>User</td><td>Effective</td><td class='wide'>Domain Users</td><td>S-1-5-21-1001-1002-1003-513</td><td><span class='tag unknown'>PARTIAL</span></td><td>dc01.example.test, dc02.example.test</td><td>&mdash;</td><td>dc03.example.test</td></tr></tbody></table></div></details>
+<details class='panel' id='rsop-groups'><summary>Directory membership versus policy snapshot <span class='count'>4</span></summary><p>RSoP reflects the recorded policy context. Well-known and session SIDs can differ from current AD group membership.</p><div class='scroll' tabindex='0'><table><thead><tr><th scope='col'>Account</th><th scope='col'>Group</th><th scope='col'>SID</th><th scope='col'>In AD now</th><th scope='col'>Seen by Group Policy</th></tr></thead><tbody><tr><td>Computer</td><td class='wide'>Project</td><td>S-1-5-21-1001-1002-1003-1200</td><td>Different</td><td>Unknown</td></tr><tr><td>Computer</td><td class='wide'>Domain Computers</td><td>S-1-5-21-1001-1002-1003-515</td><td>Yes</td><td>Unknown</td></tr><tr><td>User</td><td class='wide'>Project</td><td>S-1-5-21-1001-1002-1003-1200</td><td>Different</td><td>No</td></tr><tr><td>User</td><td class='wide'>Domain Users</td><td>S-1-5-21-1001-1002-1003-513</td><td>Yes</td><td>Yes</td></tr></tbody></table></div></details>
+</section>
+<section data-group id="policy"><h2 class="section-title">Group Policy</h2>
+<details class='panel' id='gpos'><summary>Recorded Group Policy results <span class='count'>0</span></summary><p>Invalid XML entries are kept for evidence. A false FilterAllowed flag alone cannot establish WMI denial.</p><p>No records available for this run.</p></details>
+<details class='panel' id='policy-copies'><summary>Policy versions and file comparisons <span class='count'>0</span></summary><p>AD and gpt.ini are read per controller. Content compares Registry.pol, scripts.ini, psscripts.ini, GptTmpl.inf and preference XML, where available.</p><p>No records available for this run.</p></details>
+<details class='panel' id='targeting'><summary>Item-level targeting <span class='count'>0</span></summary><p>PASS means that evaluated conditions matched. Check scope, apply-once history and extension results separately. Intended exclusions are possible.</p><p>No records available for this run.</p></details>
+<details class='panel' id='extensions'><summary>Client-side extensions <span class='count'>0</span></summary><p>Times are taken directly from the native RSoP XML. These can predate the current scan.</p><p>No records available for this run.</p></details>
+<details class='panel' id='drive-maps'><summary>Drive map actions recorded by policy <span class='count'>0</span></summary><p>Read action and precedence together. A successful delete and a successful update can both appear for one letter.</p><p>No records available for this run.</p></details>
+<details class='panel' id='session'><summary>Connections visible to this process <span class='count'>0</span></summary><p>UAC, service sessions and alternate user identities affect visibility. These are separate from policy history.</p><p>No records available for this run.</p></details>
+</section>
+<section data-group id="host"><h2 class="section-title">Host and network</h2>
+<details class='panel' id='identity' open><summary>Computer and session details <span class='count'>9</span></summary><div class='scroll' tabindex='0'><table><thead><tr><th scope='col'>Property</th><th scope='col'>Value</th></tr></thead><tbody><tr><td>Computer</td><td class='wide'>EXAMPLE-CLIENT01</td></tr><tr><td>Domain</td><td class='wide'>example.test</td></tr><tr><td>Console user</td><td class='wide'>EXAMPLE\Alex</td></tr><tr><td>Windows</td><td class='wide'>Windows 11 Enterprise (simulated)</td></tr><tr><td>Evidence</td><td class='wide'>Synthetic example. No network involved.</td></tr><tr><td>User DN</td><td class='wide'>CN=Alex,DC=example,DC=test</td></tr><tr><td>User SID</td><td class='wide'>S-1-5-21-1001-1002-1003-1101</td></tr><tr><td>Computer DN</td><td class='wide'>CN=CLIENT01$,DC=example,DC=test</td></tr><tr><td>Computer SID</td><td class='wide'>S-1-5-21-1001-1002-1003-1102</td></tr></tbody></table></div></details>
+<details class='panel' id='interfaces'><summary>Network adapters and DNS configuration <span class='count'>0</span></summary><p>No records available for this run.</p></details>
+<details class='panel' id='check-table'><summary>All health checks <span class='count'>9</span></summary><p>Includes domain locator, time, trust, name resolution, service state and coverage information.</p><div class='scroll' tabindex='0'><table><thead><tr><th scope='col'>Area</th><th scope='col'>Check</th><th scope='col'>Status</th><th scope='col'>Value</th></tr></thead><tbody><tr><td>Membership</td><td>User on dc03.example.test</td><td><span class='tag unknown'>UNKNOWN</span></td><td class='wide'>RuntimeException: No verified RootDSE response for this controller.</td></tr><tr><td>Membership</td><td>User / Effective</td><td><span class='tag bad'>FAIL</span></td><td class='wide'>2 of 3 readable. 1 differences. 1 unavailable.</td></tr><tr><td>Membership</td><td>User / Direct</td><td><span class='tag bad'>FAIL</span></td><td class='wide'>2 of 3 readable. 1 differences. 1 unavailable.</td></tr><tr><td>Membership</td><td>Computer on dc03.example.test</td><td><span class='tag unknown'>UNKNOWN</span></td><td class='wide'>RuntimeException: No verified RootDSE response for this controller.</td></tr><tr><td>Membership</td><td>Computer / Effective</td><td><span class='tag bad'>FAIL</span></td><td class='wide'>2 of 3 readable. 1 differences. 1 unavailable.</td></tr><tr><td>Membership</td><td>Computer / Direct</td><td><span class='tag unknown'>UNKNOWN</span></td><td class='wide'>2 of 3 readable. 0 differences. 1 unavailable.</td></tr><tr><td>Expected membership</td><td>User / Project</td><td><span class='tag bad'>FAIL</span></td><td class='wide'>1 present, 1 absent, 1 indeterminate. Verify the group SID on each copy.</td></tr><tr><td>Expected membership</td><td>User / Project / unavailable</td><td><span class='tag unknown'>UNKNOWN</span></td><td class='wide'>1 indeterminate results. See the expected membership table.</td></tr><tr><td>Replication</td><td>example.test / inbound evidence</td><td><span class='tag bad'>FAIL</span></td><td class='wide'>2 of 3 DCs with usable neighbor metadata. Age threshold: 240 minutes.</td></tr></tbody></table></div></details>
+<details class='panel' id='resources'><summary>Operating systems and memory <span class='count'>0</span></summary><p>No records available for this run.</p></details>
+<details class='panel' id='volumes'><summary>Local and controller volumes <span class='count'>0</span></summary><p>No records available for this run.</p></details>
+<details class='panel' id='services'><summary>Service state and startup mode <span class='count'>0</span></summary><p>No records available for this run.</p></details>
+<details class='panel' id='updates'><summary>Recently recorded Windows hotfixes <span class='count'>0</span></summary><p>No records available for this run.</p></details>
+<details class='panel' id='certificates'><summary>Machine certificate dates <span class='count'>0</span></summary><p>Certificate dates alone do not establish which certificate is bound to a service.</p><p>No records available for this run.</p></details>
+</section>
+<section data-group id="logs"><h2 class="section-title">Windows events</h2>
+<details class='panel' id='event-summary' open><summary>Event groups by provider and ID <span class='count'>1</span></summary><p>Counts refer to retained evidence and can be limited by log retention and collection caps.</p><div class='scroll' tabindex='0'><table><thead><tr><th scope='col'>Source</th><th scope='col'>Id</th><th scope='col'>Occurrences</th><th scope='col'>Latest UTC</th><th scope='col'>Observation</th></tr></thead><tbody><tr><td>Microsoft-Windows-GroupPolicy</td><td>1085</td><td>1</td><td>2026-12-01 09:00:00Z</td><td>Group Policy extension processing failed</td></tr></tbody></table></div></details>
+<details class='panel' id='events'><summary>Local event details <span class='count'>1</span></summary><p>Original event messages and operating system text are retained in the source language.</p><div class='scroll' tabindex='0'><table><thead><tr><th scope='col'>Source</th><th scope='col'>Id</th><th scope='col'>Time</th><th scope='col'>Message</th></tr></thead><tbody><tr><td>Microsoft-Windows-GroupPolicy</td><td>1085</td><td>2026-12-01 09:00:00Z</td><td class='wide'>Windows failed to apply the Group Policy Registry settings.</td></tr></tbody></table></div></details>
+<details class='panel' id='channels'><summary>Event channel coverage <span class='count'>0</span></summary><p>No records available for this run.</p></details>
+</section>
+<section data-group id="coverage"><h2 class="section-title">Coverage and audit trail</h2>
+<details class='panel' id='gaps' open><summary>Unknown or omitted checks <span class='count'>4</span></summary><p>Unknown means the evidence was insufficient. Skipped checks were omitted by role, request or tool availability.</p><div class='scroll' tabindex='0'><table><thead><tr><th scope='col'>Area</th><th scope='col'>Check</th><th scope='col'>Status</th><th scope='col'>Value</th></tr></thead><tbody><tr><td>Membership</td><td>User on dc03.example.test</td><td><span class='tag unknown'>UNKNOWN</span></td><td class='wide'>RuntimeException: No verified RootDSE response for this controller.</td></tr><tr><td>Membership</td><td>Computer on dc03.example.test</td><td><span class='tag unknown'>UNKNOWN</span></td><td class='wide'>RuntimeException: No verified RootDSE response for this controller.</td></tr><tr><td>Membership</td><td>Computer / Direct</td><td><span class='tag unknown'>UNKNOWN</span></td><td class='wide'>2 of 3 readable. 0 differences. 1 unavailable.</td></tr><tr><td>Expected membership</td><td>User / Project / unavailable</td><td><span class='tag unknown'>UNKNOWN</span></td><td class='wide'>1 indeterminate results. See the expected membership table.</td></tr></tbody></table></div></details>
+<details class='panel' id='stages'><summary>Collection stages <span class='count'>0</span></summary><p>Complete refers to execution. Check results may still contain failures.</p><p>No records available for this run.</p></details>
+<details class='panel' id='actions'><summary>Confirmed repair actions <span class='count'>0</span></summary><p>A successful command does not confirm recovery. Collect a new report to verify any change.</p><p>No records available for this run.</p></details>
+</section></main>
+<footer class="wrap subtle"><div class="brand"><img src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJLYXZvc2giPgogIDxyZWN0IHg9IjEiIHk9IjEiIHdpZHRoPSI2MiIgaGVpZ2h0PSI2MiIgcng9IjE0IiBmaWxsPSIjMTAyYzQ4Ii8+CiAgPHBhdGggZD0iTTE1IDEzaDh2MzhoLTh6TTI3IDMybDE1LTE5aDEwTDM2IDMybDE2IDE5SDQyWiIgZmlsbD0iI2ZmZiIvPgogIDxjaXJjbGUgY3g9IjQ4IiBjeT0iMzIiIHI9IjUiIGZpbGw9IiMzNWQ4YjUiLz4KPC9zdmc+Cg==' alt='Kavosh'><strong>Kavosh Etela&#39;at Radin Parsian</strong></div><div><a href="https://kavosh.info">https://kavosh.info</a> &nbsp; &middot; &nbsp; <a href="mailto:info@kavosh.info">info@kavosh.info</a></div></footer>
+<script>(function () {
+    'use strict';
+    function get(id) { return document.getElementById(id); }
+    function list(q, root) { return Array.prototype.slice.call((root || document).querySelectorAll(q)); }
+    var panels = list('details.panel'), box = get('search'), level = get('level'), timer;
+    function openAll(value) { panels.forEach(function (p) { p.open = value; }); }
+    function refresh() {
+        var words = box.value.toLowerCase().split(/\s+/).filter(Boolean);
+        var active = words.length || level.value, total = 0;
+        panels.forEach(function (panel) {
+            var n = 0, label = panel.querySelector('summary').firstChild.textContent.toLowerCase();
+            list('tbody tr,.row',panel).forEach(function (row) {
+                var inLevel = !level.value || !!row.querySelector('.' + level.value);
+                var value = label + ' ' + row.textContent.toLowerCase();
+                row.hidden = !inLevel || !words.every(function (s) { return value.indexOf(s) !== -1; });
+                if (!row.hidden) { n += 1; }
+            });
+            panel.hidden = !!active && n === 0;
+            panel.querySelector('.count').textContent = n;
+            if (active && n) { panel.open = true; }
+            total += n;
+        });
+        list('main section[data-group]').forEach(function (g) {
+            g.hidden = !!active && !list('details',g).some(function (p) { return !p.hidden; });
+        });
+        get('n').textContent = active ? total + ' matching rows' : 'All observations';
+    }
+    get('clear').onclick = function () { box.value = ''; level.value = ''; refresh(); };
+    get('open').onclick = function () { openAll(true); };
+    get('close').onclick = function () { openAll(false); };
+    get('print').onclick = function () { window.print(); };
+    box.oninput = function () { clearTimeout(timer); timer = setTimeout(refresh,120); };
+    level.onchange = refresh;
+    list('thead th').forEach(function (cell) {
+        function sort() {
+            var body = cell.parentNode.parentNode.parentNode.tBodies[0];
+            var order = cell.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
+            var col = cell.cellIndex;
+            list('th',cell.parentNode).forEach(function (h) { h.removeAttribute('aria-sort'); });
+            cell.setAttribute('aria-sort',order === 1 ? 'ascending' : 'descending');
+            list('tr',body).sort(function (a,b) {
+                var x = a.cells[col].textContent, y = b.cells[col].textContent;
+                return order * (x && y && isFinite(x) && isFinite(y) ? Number(x)-Number(y) : x.localeCompare(y));
+            }).forEach(function (r) { body.appendChild(r); });
+        }
+        cell.tabIndex = 0;
+        cell.title = 'Sort this column';
+        cell.onclick = sort;
+        cell.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sort(); } };
+    });
+    var snapshot;
+    window.onbeforeprint = function () {
+        snapshot = { text: box.value, level: level.value, open: panels.map(function (p) { return p.open; }) };
+        get('clear').onclick(); openAll(true);
+    };
+    window.onafterprint = function () {
+        if (!snapshot) { return; }
+        box.value = snapshot.text; level.value = snapshot.level; refresh();
+        panels.forEach(function (p,i) { p.open = snapshot.open[i]; });
+    };
+    function go() {
+        var el = get(location.hash.slice(1));
+        if (el) {
+            if (el.closest && el.closest('section') && el.closest('section').hidden) { get('clear').onclick(); }
+            if (el.tagName === 'DETAILS') { el.open = true; }
+            el.scrollIntoView();
+        }
+    }
+    window.onhashchange = go;
+    if (location.hash) { go(); }
+}());
+</script></body></html>
