@@ -5,8 +5,8 @@
 param([switch]$Json)
 $ErrorActionPreference = 'Stop'
 $tools = Split-Path -Parent $PSScriptRoot
-$kirp = Join-Path $tools 'AmIExpose\KIRP'
-$doctor = Join-Path $tools 'GPO-Doctor'
+$kirp = Join-Path $tools 'Server-Triage'
+$doctor = Join-Path $tools 'Domain-Doctor'
 $results = New-Object System.Collections.ArrayList
 function Test-Observation([string]$Id,[bool]$Met,[string]$Criterion,[string]$Observed) {
     $state = if ($Met) {'PASS'} else {'FAIL'}

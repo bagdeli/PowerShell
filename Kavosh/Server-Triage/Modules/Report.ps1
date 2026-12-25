@@ -1,0 +1,204 @@
+﻿# Kavosh Server Triage | KIRP 2.2.0
+function EncodeHtml($value){[Net.WebUtility]::HtmlEncode([string]$value)}
+
+function Grid($Id,$Title,$Items,$Columns,$Hint,[switch]$Open){
+ $rows=@($Items|Where-Object {$null -ne $_})
+ $toggle=if($Open -and $rows.Count){' open'}else{''}
+ $html.WriteLine("<details class='panel' id='$Id'$toggle><summary>$(EncodeHtml $Title) <span class='count'>$($rows.Count)</span></summary>")
+ if($Hint){$html.WriteLine('<p>'+(EncodeHtml $Hint)+'</p>')}
+ if(!$rows.Count){$html.WriteLine("<p>$(Select-Caption 'No observations available for this run.' 'مشاهده‌ای برای این اجرا در دسترس نیست.')</p></details>");return}
+ $html.WriteLine("<div class='scroll' tabindex='0'><table><thead><tr>")
+ foreach($col in $Columns){$html.WriteLine("<th scope='col'>"+(EncodeHtml (Get-ColumnCaption $col ($col -creplace '([a-z])([A-Z])','$1 $2')))+'</th>')}
+ $html.WriteLine('</tr></thead><tbody>')
+ foreach($item in $rows){
+  $html.WriteLine('<tr>')
+  foreach($col in $Columns){
+   $cell=EncodeHtml $item.$col
+   if($Id -eq 'review' -and $col -in 'Title','NextStep'){$cell=EncodeHtml (Get-ReviewCaption $item $col)}
+   if($Id -eq 'review' -and $col -eq 'Evidence' -and $inPersian){$cell=EncodeHtml $reviewFacts[$item.Code]}
+   if($col -in 'State','Priority'){
+    $cell=EncodeHtml (Get-ReportState $item.$col)
+    $tone=switch -CaseSensitive ([string]$item.$col){
+     'OK' {'good'} 'REVIEW' {'bad'} 'ERROR' {'bad'} 'High' {'bad'} 'PARTIAL' {'warn'} 'Review' {'warn'}
+     'SKIP' {'unknown'} 'EMPTY' {'unknown'} default {''}
+    }
+    $cell="<span class='tag $tone'>$cell</span>"
+   }
+   $size=if($col -in 'Detail','Evidence','NextStep','Source','Event'){" class='wide'"}else{''}
+   $html.WriteLine("<td$size dir='auto'>$cell</td>")
+  }
+  $html.WriteLine('</tr>')
+ }
+ $html.WriteLine('</tbody></table></div></details>')
+}
+function New-ReviewItem($Priority,$Code,$Title,$Evidence,$NextStep){
+ [pscustomobject][ordered]@{Priority=$Priority;Code=$Code;Title=$Title;Evidence=$Evidence;NextStep=$NextStep}
+}
+function New-ServerStat($Label,$Value,$Link,$Tone,$Count,$Total){
+ $width=if($Total -gt 0){[math]::Min(100,[math]::Round(100*$Count/$Total))}else{0}
+ $bar=if($Total -gt 0){"<div class='bar'><i style='width:$width%'></i></div>"}
+ "<a class='stat $Tone' href='#$Link'><b>$(EncodeHtml $Value)</b>$(EncodeHtml $Label)$bar</a>"
+}
+function Publish([switch]$Simulated) {
+ $csv=@{Encoding='UTF8'}
+ if($PSVersionTable.PSVersion.Major -lt 6){$csv.NoTypeInformation=$true}
+ $status | Export-Csv -LiteralPath (Join-Path $root 'Coverage.csv') @csv
+ $summary=@(foreach($key in ($counts.Keys | Sort-Object)){[pscustomobject]@{Event=$key;Count=$counts[$key]}})
+ $daily=@($activity.Values | Sort-Object DateUtc)
+ if($daily.Count){$daily | Export-Csv -LiteralPath "$root\DailyActivity.csv" @csv}
+ $selected=[long]($summary|Measure-Object -Property Count -Sum).Sum
+ $decoded=[long]($daily|Measure-Object -Property Selected -Sum).Sum
+ $cleared=[long]($daily|Measure-Object -Property AuditClears -Sum).Sum
+ $failed=[long]($daily|Measure-Object -Property FailedLogons -Sum).Sum
+ $ok=@($status | Where-Object State -eq OK).Count
+ $gaps=@($status | Where-Object {$_.State -in 'ERROR','PARTIAL'}).Count
+ $skipped=@($status | Where-Object State -eq SKIP).Count
+ $empty=@($status | Where-Object State -eq EMPTY).Count
+ $security=@($status | Where-Object {$_.Source -eq '08_Timeline/Security' -and $_.State -eq 'OK'}).Count -gt 0
+ if($archive){
+  $secLog=$archive.Entries|Where-Object Channel -eq 'Security'|Select-Object -First 1
+  if(!$secLog -or $secLog.State -ne 'OK' -or !$secLog.OldestAvailableUtc -or $secLog.OldestAvailableUtc -gt $secLog.FromUtc){$security=$false}
+ }
+ $review=@(
+  if($scanReview){
+   New-ReviewItem High SCAN_REVIEW 'Review scanner output' "$scanReview runs need attention. See 09_Scan/Runs.csv and 09_Scan/Images when present." 'Check both logs for each run. Separate a detection from a scan error before deciding on containment.'
+  }
+  if($cleared){
+   New-ReviewItem High LOG_CLEAR 'Validate recorded log clearing' "$cleared selected records for Security 1102 or System 104." 'Confirm the channel, UTC and record ID against change records and an independent log source.'
+  }
+  if(!$security){
+   New-ReviewItem Review SECURITY_LIMIT 'Security timeline is limited' 'No complete, nonempty Security timeline was recorded.' 'Read Coverage.csv and the original EVTX. Logon totals may be missing or partial.'
+  }
+  if($gaps){
+   New-ReviewItem Review EVIDENCE_GAP 'Resolve evidence gaps' "Coverage.csv shows $gaps incomplete source checks." 'Review the affected sources before relying on counts. Preserve the existing case if you collect again.'
+  }
+  if($leads.Count){
+   New-ReviewItem Review PATH_REVIEW 'Check unusual paths' "$($leads.Count) paths in 09_Scan/ReviewLeads.txt." 'Compare file identity and ownership with approved applications. A path alone is insufficient.'
+  }
+  if($failed){
+   New-ReviewItem Info FAILED_LOGONS 'Correlate unsuccessful logons' "$failed selected Security 4625 records." 'Compare account, status, logon type and source against expected traffic and subsequent successful logons.'
+  }
+  if($skipped -or $empty){
+   New-ReviewItem Info LIMITED_SOURCES 'Account for missing observations' "$skipped skipped and $empty empty sources." 'Confirm role applicability, event retention and audit settings before interpreting absence.'
+  }
+  if(!$gaps -and !$scanReview -and !$cleared -and $security){
+   New-ReviewItem Info CHECK_SCOPE 'Check the collection window' "$selected selected records across $($daily.Count) observed UTC dates." 'Compare the requested window with retention and the host clock. Confirm the manifest on a trusted workstation.'
+  }
+ )
+ $review | Export-Csv -LiteralPath "$root\Review.csv" @csv
+ $heading="$machine | $($os.Caption) | $($os.Version) build $($os.BuildNumber)"
+ $period="Requested event window (UTC): $from to $to. Snapshots taken after window end."
+ $warning='Counts refer to selected records only. Missing logs, audit settings, retention and clock offset can affect results. No automated compromise verdict.'
+ $summaryData=[ordered]@{
+  Archive=$archive;ImageScan=$imageResult
+  Tool='KIRP';DisplayName='Kavosh Server Triage';Version=$toolVersion;Schema=2;Case=$caseId;Mode=$Mode;EnginePreference=$Engine;Simulated=[bool]$Simulated
+  StartUtc=$started.ToString('o');FromUtc=$from;ToUtc=$to;Days=$Days
+  FailedOrPartial=$gaps;Skipped=$skipped;Empty=$empty;SuccessfulSources=$ok;SourceRows=$status.Count
+  ScannerReviews=$scanReview;ScannerRuns=@($runs);EventCounts=$summary;Notes=@($notes)
+  SelectedRecords=$selected;DailyActivity=$daily;DayTotalsMatch=($selected -eq $decoded);SecurityTimelineCompleteAndNonempty=$security;Review=$review
+  PlannedExitCode=$exitStatus;Limitations=$warning
+ }
+ [IO.File]::WriteAllText((Join-Path $root 'Summary.json'),(ConvertTo-Json -InputObject $summaryData -Depth 6),$utf)
+ $jsonHash=Digest (Join-Path $root 'Summary.json')
+ $assets=Join-Path $base 'assets'
+ $css=[IO.File]::ReadAllText("$assets\report.css")
+ $js=[IO.File]::ReadAllText("$assets\report.js").Replace("`r`n","`n")
+ $logo=[Convert]::ToBase64String([IO.File]::ReadAllBytes("$assets\Kavosh.svg"))
+ $sha=[Security.Cryptography.SHA256]::Create()
+ try{$jsHash=[Convert]::ToBase64String($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($js)))}finally{$sha.Dispose()}
+ . (Join-Path $assets 'ReportLanguage.ps1')
+ $translations=[IO.File]::ReadAllText((Join-Path $assets 'fa.json')) | ConvertFrom-Json
+ foreach($inPersian in $false,$true){
+ $language=Select-Caption 'en' 'fa'
+ $direction=Select-Caption 'ltr' 'rtl'
+ $reviewFacts=@{
+   SCAN_REVIEW="$scanReview اجرا نیاز به بررسی دارد. فایل Runs.csv و پوشهٔ Images را در 09_Scan ببینید."
+   LOG_CLEAR="$cleared رخداد منتخب با شناسهٔ 1102 در Security یا 104 در System ثبت شده است."
+   SECURITY_LIMIT='خط زمانی کامل و غیرخالی از کانال Security ثبت نشده است.'
+   EVIDENCE_GAP="در Coverage.csv تعداد $gaps بررسی ناقص ثبت شده است."
+   PATH_REVIEW="در 09_Scan/ReviewLeads.txt تعداد $($leads.Count) مسیر ثبت شده است."
+   FAILED_LOGONS="$failed رخداد منتخب با شناسهٔ 4625 در کانال Security ثبت شده است."
+   LIMITED_SOURCES="$skipped منبع بررسی نشده و $empty منبع خالی است."
+   CHECK_SCOPE="$selected رکورد منتخب در $($daily.Count) روز به وقت UTC ثبت شده است."
+ }
+ $stamp=if($simulated){$(Select-Caption 'SIMULATED EXAMPLE' 'نمونهٔ شبیه‌سازی‌شده · SIMULATED EXAMPLE')}else{$(Select-Caption 'Confidential evidence' 'شواهد محرمانه')}
+ $label=if($scanReview){$(Select-Caption 'Scanner review required' 'نتیجهٔ اسکن را بررسی کنید')}elseif($gaps -or !$security){$(Select-Caption 'Evidence requires review' 'شواهد نیاز به بررسی دارند')}elseif($cleared){$(Select-Caption 'Review log history' 'سابقهٔ لاگ‌ها را بررسی کنید')}else{$(Select-Caption 'Verify scope and integrity' 'دامنه و صحت گردآوری را تأیید کنید')}
+ $scanValue=if($Mode -eq 'Evidence'){$(Select-Caption 'Off' 'خاموش')}else{$runs.Count}
+ $metrics=@(
+  New-ServerStat $(Select-Caption 'Selected events' 'رخدادهای منتخب') $selected 'counts' '' 0 0
+  New-ServerStat $(Select-Caption 'Sources marked OK' 'منابع با وضعیت موفق') "$ok / $($status.Count)" 'coverage' '' $ok $status.Count
+  New-ServerStat $(Select-Caption 'Failed or partial' 'ناموفق یا ناقص') $gaps 'coverage' $(if($gaps){'alert'}) $gaps $status.Count
+  New-ServerStat $(Select-Caption 'Skipped sources' 'منابع بررسی‌نشده') $skipped 'coverage' $(if($skipped){'caution'}) $skipped $status.Count
+  New-ServerStat $(Select-Caption 'Empty sources' 'منابع خالی') $empty 'coverage' $(if($empty){'caution'}) $empty $status.Count
+  New-ServerStat $(Select-Caption 'General scans' 'اسکن‌های عمومی') $scanValue 'scans' $(if($scanReview){'alert'}) 0 0
+ ) -join ''
+ $priority=foreach($item in ($review | Select-Object -First 3)){
+  "<li><strong>$(EncodeHtml (Get-ReviewCaption $item Title))</strong><span class='note'>$(EncodeHtml (Select-Caption $item.Evidence $reviewFacts[$item.Code])) $(EncodeHtml (Get-ReviewCaption $item NextStep))</span></li>"
+ }
+ $plot=@($daily | Select-Object -Last 21)
+ $chart=if($plot.Count){
+  $max=($plot|Measure-Object -Property Selected -Maximum).Maximum
+  $bars=foreach($day in $plot){
+   $ht=[math]::Max(2,[math]::Round(100*$day.Selected/$max))
+   $pct=[math]::Round(100*$day.FailedLogons/$day.Selected)
+   $tip=EncodeHtml $(Select-Caption "$($day.DateUtc) UTC - $($day.Selected) selected, $($day.FailedLogons) failed logons" "$($day.DateUtc) UTC - منتخب $($day.Selected)، ورود ناموفق $($day.FailedLogons)")
+   "<span role='img' title='$tip' aria-label='$tip' style='height:$ht%'><b style='height:$pct%'></b></span>"
+  }
+  "<div class='sparks'>$($bars -join '')</div><div class='ends'><span>$(EncodeHtml $plot[0].DateUtc)</span><span>$(Select-Caption "Peak $max" "اوج $max")</span><span>$(EncodeHtml $plot[-1].DateUtc)</span></div><div class='legend'><span><i class='g0'></i>$(Select-Caption 'Other selected events' 'سایر رخدادهای منتخب')</span><span><i class='g2'></i>$(Select-Caption 'Failed logons' 'ورودهای ناموفق')</span></div><p style='margin-top:12px'>$(Select-Caption "Latest $($plot.Count) dates with selected records. Dates without observations are omitted. " "آخرین $($plot.Count) روز دارای رکورد منتخب. روزهای بدون مشاهده نمایش داده نمی‌شوند. ")<a href='#daily'>$(Select-Caption 'View all dates' 'نمایش همهٔ تاریخ‌ها')</a></p>"
+ }else{"<p>$(Select-Caption 'No selected events to plot. Check the original logs and source coverage.' 'رخداد منتخبی برای رسم نمودار وجود ندارد. اصل لاگ‌ها و پوشش منابع را بررسی کنید.')</p>"}
+ $html=Writer (Join-Path $root (Select-Caption 'Report.html' 'Report.fa.html'))
+ try{
+ $html.WriteLine(@"
+<!doctype html>
+<html lang="$language" dir="$direction"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name='kavosh-json-sha256' content='$jsonHash'>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-$jsHash'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>$(EncodeHtml $machine) | Kavosh Server Triage</title><style>$css</style></head><body>
+<header><div class="wrap top"><div class="brand"><img src="data:image/svg+xml;base64,$logo" alt="Kavosh"><div><strong>Kavosh Server Triage</strong><small>$(EncodeHtml $brand) &middot; v$toolVersion</small></div></div>
+<div class="stamp"><b>$stamp</b><br>$(EncodeHtml $caseId)</div></div></header>
+<div class="hero"><div class="wrap titlebar"><div><div class="over">$(Select-Caption "Windows Server &nbsp; / &nbsp; $(EncodeHtml $Mode) mode" "ویندوز سرور &nbsp; / &nbsp; حالت $(EncodeHtml $Mode)")</div><h1>$(EncodeHtml $machine)</h1><p>$(Select-Caption "$(EncodeHtml $os.Caption) &nbsp; / &nbsp; Build $(EncodeHtml $os.BuildNumber) &nbsp; / &nbsp; $Days days requested" "$(EncodeHtml $os.Caption) &nbsp; / &nbsp; ساخت $(EncodeHtml $os.BuildNumber) &nbsp; / &nbsp; بازهٔ درخواستی $Days روز")</p></div><div class="tools">$(New-LanguageLink 'Report.html')<button id="print">$(Select-Caption 'Print full report' 'چاپ گزارش کامل')</button></div></div></div>
+<nav><div class="wrap nav"><a href="#overview">$(Select-Caption 'Overview' 'نمای کلی')</a><a href="#review">$(Select-Caption 'Review' 'پیگیری')</a><a href="#daily">$(Select-Caption 'Activity' 'فعالیت')</a><a href="#counts">$(Select-Caption 'Event counts' 'شمار رخدادها')</a><a href="#latest">$(Select-Caption 'Recent records' 'آخرین رکوردها')</a><a href="#scans">$(Select-Caption 'Scanners' 'اسکنرها')</a><a href="#roles">$(Select-Caption 'Server roles' 'نقش‌های سرور')</a><a href="#archive">$(Select-Caption 'Log archive' 'آرشیو لاگ')</a><a href="#coverage">$(Select-Caption 'Coverage' 'پوشش')</a></div></nav>
+<main id="overview" class="wrap"><div class="stats">$metrics</div>
+$(New-ArchiveSummary $archive $imageResult)
+<div class="pair"><div class="focus"><div class="label">$(Select-Caption 'Review priorities' 'اولویت‌های بررسی')</div><h2>$label</h2><p>$(Select-Caption "$($review.Count) review items &middot; Scanner reviews $scanReview" "$($review.Count) مورد برای پیگیری &middot; $scanReview اسکن نیازمند بررسی")</p><ol>$($priority -join '')</ol></div>
+<div class="band"><div class="label">$(Select-Caption 'Selected activity &middot; UTC' 'فعالیت منتخب &middot; UTC')</div><h2>$(Select-Caption "$selected records across $($daily.Count) dates" "$selected رکورد در $($daily.Count) روز")</h2>$chart</div></div>
+<p class="note" style="margin-top:12px">$(Select-Caption "$(EncodeHtml $period) $(EncodeHtml $warning)" "بازهٔ درخواستی از <bdi>$(EncodeHtml $from)</bdi> تا <bdi>$(EncodeHtml $to)</bdi> به وقت UTC است. وضعیت لحظه‌ای پس از این بازه ثبت شد. شمارش فقط رکوردهای منتخب را در بر می‌گیرد. کمبود لاگ، تنظیمات ممیزی، نگهداری و اختلاف ساعت بر نتیجه اثر می‌گذارند. این ابزار دربارهٔ نفوذ حکم قطعی نمی‌دهد.")</p>
+<div class="toolbar"><input id="search" type="search" aria-label="$(Select-Caption 'Search all tables' 'جست‌وجو در تمام جدول‌ها')" placeholder="$(Select-Caption 'Search a source, event ID, channel, account or action' 'جست‌وجوی منبع، شناسهٔ رخداد، کانال، حساب یا عملیات')">
+<select id="level" aria-label="$(Select-Caption 'Status filter' 'فیلتر وضعیت')"><option value="">$(Select-Caption 'All statuses' 'همهٔ وضعیت‌ها')</option><option value="bad">$(Select-Caption 'High priority and errors' 'اولویت بالا و خطاها')</option><option value="warn">$(Select-Caption 'Review and partial' 'نیازمند بررسی و ناقص')</option><option value="unknown">$(Select-Caption 'Skipped or empty' 'بررسی‌نشده یا خالی')</option><option value="good">$(Select-Caption 'Successful operations' 'عملیات موفق')</option></select>
+<button id="clear">$(Select-Caption 'Clear' 'پاک کردن')</button><button id="open">$(Select-Caption 'Expand all' 'باز کردن همه')</button><button id="close">$(Select-Caption 'Collapse all' 'بستن همه')</button><span class="note" id="n" aria-live="polite">$(Select-Caption 'All observations' 'همهٔ مشاهدات')</span></div>
+<section data-group>
+"@)
+ Grid 'review' $(Select-Caption 'Evidence and next steps' 'شواهد و گام‌های بعدی') $review @('Priority','Title','Evidence','NextStep','Code') $(Select-Caption 'Review the source records and the collection window before acting.' 'پیش از اقدام، اصل رکوردها و بازهٔ گردآوری را بررسی کنید.') -Open
+ $points=@(foreach($text in $notes){[pscustomobject]@{Observation=$text}})
+ Grid 'observations' $(Select-Caption 'Collection notes' 'یادداشت‌های گردآوری') $points @('Observation') '' -Open
+ Grid 'audit' $(Select-Caption 'Log clearing and account activity' 'پاک شدن لاگ و تغییرات حساب‌ها') $archive.Audit @('UTC','Host','EventID','Action','Outcome','Actor','ActorDomain','ActorSID','LogonID','Target','TargetDomain','TargetSID','MemberSID','PreviousName','NewName','Channel','RecordID','Provider') $(Select-Caption 'The actor is the recorded security principal. Confirm session and SID before attributing an action. This view is bounded. Review Audit-Security.csv and Audit-System.csv for all extracted rows.' 'عامل، هویت ثبت‌شده در رخداد است. پیش از انتساب به یک شخص، شناسه و نشست را تطبیق دهید. فهرست کامل رکوردهای استخراج‌شده در فایل‌های Audit-Security.csv و Audit-System.csv است.') -Open
+ Grid 'archive' $(Select-Caption 'Archive files, dates and retention' 'فایل‌های آرشیو و پوشش زمانی') $archive.Entries @('Host','Channel','State','Records','HistoryHours','OldestAvailableUtc','NewestAvailableUtc','FromUtc','ToUtc','SavedFromUtc','FirstSavedUtc','LastSavedUtc','Format','File','Bytes','RawBytes','Detail','SHA256','RawSHA256') $(Select-Caption 'UTC. Visible history is measured on the live source. SavedFromUtc is the export filter start. Compare the ZIP inventory with Archive.json. Unknown timestamps are not zero.' 'زمان‌ها به وقت UTC است. گستره از اولین و آخرین رکورد قابل مشاهده در منبع به دست می‌آید. آغاز فیلتر ذخیره، تاریخ اولین رکورد نیست. فهرست ZIP را با Archive.json تطبیق دهید. زمان نامشخص را صفر فرض نکنید.')
+ Grid 'image-scan' $(Select-Caption 'Offline process image inspection' 'بررسی آفلاین فایل‌های پردازش') $imageResult @('Depth','State','Targets','Associations','Detections','Unconfirmed','Scanner','PreparedUTC','Stale','Exit','Detail') $(Select-Caption 'See Images/ProcessImages.csv for PID, file and SHA-256. Counts of associations include shared modules. A disk scan cannot verify running memory. An empty table means no completed run was reported.' 'در فایل Images/ProcessImages.csv شناسهٔ پردازش، مسیر و هش ثبت شده است. ماژول مشترک ممکن است به چند پردازش مربوط باشد. اسکن فایل وضعیت حافظه را اثبات نمی‌کند. جدول خالی یعنی اجرای تکمیل‌شده‌ای گزارش نشده است.')
+ Grid 'daily' $(Select-Caption 'Daily event activity' 'فعالیت روزانه') $daily @('DateUtc','Selected','SuccessfulLogons','FailedLogons','RemoteInteractive','RdpAuthEvents','Reconnects','AuditClears','ServiceEvents') $(Select-Caption 'Selected includes all decoded records. Remote interactive logons are a subset of successful logons. Categories can overlap. A zero is limited to the collected records.' 'مجموع منتخب شامل تمام رکوردهای خوانده‌شده است. ورود تعاملی از راه دور زیرمجموعهٔ ورودهای موفق است. دسته‌ها ممکن است هم‌پوشانی داشته باشند. صفر فقط به داده‌های گردآوری‌شده مربوط می‌شود.')
+ Grid 'counts' $(Select-Caption 'Selected records by event' 'شمار رکوردهای منتخب به تفکیک رخداد') $summary @('Event','Count') $(Select-Caption 'See 07_Events for the exported logs and 08_Timeline for the selected rows.' 'لاگ‌های صادرشده در 07_Events و ردیف‌های منتخب در 08_Timeline ذخیره شده‌اند.') -Open
+ Grid 'latest' $(Select-Caption 'Recent records by channel' 'تازه‌ترین رکوردهای هر کانال') $preview @('UTC','Channel','RecordID','EventID','Action','Subject','Target','SourceAddress','LogonType','Domain','LogonID','SessionName') $(Select-Caption 'At most eight selected rows per channel. Correlate by host, UTC, channel and record ID.' 'حداکثر هشت ردیف منتخب از هر کانال. رکوردها را با میزبان، زمان UTC، کانال و شناسهٔ رکورد تطبیق دهید.')
+ Grid 'scans' $(Select-Caption 'Scanner runs' 'اجراهای اسکنر') $runs @('Engine','Target','State','Exit','Result','Log','ErrorLog','Note') $(Select-Caption "Requested engine $Engine. Evidence mode skips the general scan. See process images separately. Review both logs under 09_Scan." "موتور درخواستی $Engine است. در حالت Evidence اسکن عمومی انجام نمی‌شود. نتیجهٔ پردازش‌ها جداست. هر دو لاگ را در 09_Scan بخوانید.")
+ Grid 'leads' $(Select-Caption 'Review leads' 'موارد نیازمند پیگیری') $leads @('Type','Name','Evidence') $(Select-Caption 'An unusual path alone cannot establish malicious activity.' 'غیرمعمول بودن مسیر به‌تنهایی نشانهٔ قطعی فعالیت مخرب نیست.')
+ Grid 'roles' $(Select-Caption 'Roles and service signals' 'نقش‌ها و نشانه‌های سرویس‌ها') $roles @('Role','Evidence') $(Select-Caption "$($features.Count) features, $($services.Count) services, $($apps.Count) software entries, $($hot.Count) QFE entries observed. Validate the coverage of each source." "تعداد قابلیت‌ها $($features.Count)، سرویس‌ها $($services.Count)، نرم‌افزارها $($apps.Count) و اصلاحیه‌های QFE برابر $($hot.Count) است. پوشش هر منبع را جداگانه بررسی کنید.")
+ Grid 'coverage' $(Select-Caption 'Collection coverage' 'پوشش گردآوری') $status @('Source','State','Rows','Detail') $(Select-Caption 'Rows measures archived records for EVTX, targets for scans and selected records for timelines. Verify file contents with the independently recorded manifest digest.' 'تعداد ردیف‌ها برای EVTX به رکوردهای آرشیوشده، برای اسکن به هدف‌ها و برای خط زمانی به رکوردهای منتخب اشاره دارد. فایل‌ها را با هش مستقلی که از فهرست ثبت کرده‌اید تطبیق دهید.') -Open
+ $html.WriteLine("</section><footer class='subtle'><strong>Kavosh Server Triage</strong><span>$(Select-Caption 'Independent verification required' 'صحت فایل‌ها را مستقل بررسی کنید') &middot; Manifest.csv &middot; Verify.ps1</span></footer></main>")
+ $html.WriteLine("<script>$js</script></body></html>")
+ }finally{$html.Dispose()}
+ }
+ $txt=Writer (Join-Path $root 'Forensic.txt')
+ try{
+ foreach($line in $brand,"KIRP $toolVersion | $Mode | Scans $($runs.Count) | Reviews $scanReview",$caseId,$heading,$period,$warning,"Operator: $($principal.Identity.Name)","Report UTC: $([datetime]::UtcNow.ToString('o'))",'','REVIEW POINTS'){$txt.WriteLine([string]$line)}
+ foreach($line in $notes){$txt.WriteLine($line)}
+ foreach($line in $review){$txt.WriteLine("$($line.Priority) | $($line.Code) | $($line.Evidence) | $($line.NextStep)")}
+ $txt.WriteLine('SELECTED EVENTS | count')
+ foreach($item in $summary){$txt.WriteLine("$($item.Event) | $($item.Count)")}
+ $txt.WriteLine('Investigate by UTC, channel and record ID. Logon type 2 = interactive, 3 = network, 10 = remote interactive. RDP 1149 alone does not confirm desktop use.')
+ $txt.WriteLine('COVERAGE | State | Rows | Detail')
+ foreach($item in $status){$txt.WriteLine("$($item.Source) | $($item.State) | $($item.Rows) | $($item.Detail)")}
+ $txt.WriteLine('SNAPSHOTS AND TIMELINES | Native output may be localized. EVTX files listed by size only.')
+ foreach($file in (Get-ChildItem -LiteralPath $root -Directory | Get-ChildItem -File | Sort-Object FullName)){
+  $txt.WriteLine("`r`n===== $($file.Directory.Name)/$($file.Name) | $($file.Length) bytes =====")
+  if($file.Extension -in '.txt','.csv'){foreach($line in [IO.File]::ReadLines($file.FullName)){$txt.WriteLine($line)}}
+ }
+ }finally{$txt.Dispose()}
+}

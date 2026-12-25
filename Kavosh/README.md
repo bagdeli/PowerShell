@@ -4,10 +4,14 @@
 
 | ابزار | راهنمای اجرا | راهنمای تحلیل و AI | دریافت نسخهٔ حاضر |
 |---|---|---|---|
-| KIRP 2.1.0 | [ثبت و تأیید شواهد سرور](AmIExpose/KIRP/README.md) | [محدودیت‌ها و تفسیر رویداد](AmIExpose/KIRP/AGENTS.md) | [KIRP ZIP](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.0.0/KIRP-2.1.0.zip) |
-| Domain Doctor 3.1.0 | [دامنه، عضویت و GPO](GPO-Doctor/README.md) | [تحلیل گزارش‌ها](GPO-Doctor/AGENTS.md) | [Domain Doctor ZIP](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.0.0/DomainDoctor-3.1.0.zip) |
+| Kavosh Server Triage 2.2.0 | [ثبت و تأیید شواهد سرور](Server-Triage/README.md) | [محدودیت‌ها و تفسیر رویداد](Server-Triage/AGENTS.md) | [KIRP ZIP](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.1.0/KIRP-2.2.0.zip) |
+| Kavosh Domain Doctor 3.2.0 | [دامنه، عضویت و GPO](Domain-Doctor/README.md) | [تحلیل گزارش‌ها](Domain-Doctor/AGENTS.md) | [Domain Doctor ZIP](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.1.0/DomainDoctor-3.2.0.zip) |
 
-[هش فایل‌های انتشار](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.0.0/SHA256SUMS.txt) را کنترل کنید. اگر سیاست سازمان به تأیید مستقل نیاز دارد، هش مصوب را از مسیر دیگری دریافت کنید. فایل‌ها امضای Authenticode ندارند. برای کار در محیط حساس، نسخه را ابتدا در آزمایشگاه و تحت سیاست اجرای همان سازمان اعتبارسنجی کنید.
+[هش فایل‌های انتشار](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.1.0/SHA256SUMS.txt) را کنترل کنید. اگر سیاست سازمان به تأیید مستقل نیاز دارد، هش مصوب را از مسیر دیگری دریافت کنید. فایل‌ها امضای Authenticode ندارند. برای کار در محیط حساس، نسخه را ابتدا در آزمایشگاه و تحت سیاست اجرای همان سازمان اعتبارسنجی کنید.
+
+هر دو ابزار گزارش فارسی و انگلیسی، آرشیو فشردهٔ قابل تأیید، بازهٔ جداگانه برای هر کانال، نمایش گسترهٔ واقعی Security، ثبت عامل و هدف رخدادها و اسکن اختیاری آفلاین فایل‌های پردازش دارند. [گزارش فارسی سرور](Server-Triage/examples/Example-Report.fa.html) و [گزارش فارسی دامنه](Domain-Doctor/examples/Example-Report.fa.html) را کنار نمونهٔ انگلیسی نگه دارید. راهنمای هر ابزار شامل تنظیمات سریع، عمیق و پیشرفته است.
+
+برای دیدن خروجی، [نمونهٔ سرور](Server-Triage/examples/Example-Report.html) و [نمونهٔ دامنه](Domain-Doctor/examples/Example-Report.html) را دانلود و در مرورگر باز کنید. نمونه‌ها ساختگی هستند. در هر دو پوشه، `Test-KavoshReport.ps1` برای ارزیابی سازگاری عددهای گزارش وجود دارد. نام‌های `KIRP` و `DomainDoctor` شناسه‌های پایدار بسته‌اند تا نسخه‌های قبلی مسیر دریافت نسخهٔ جدید را پیدا کنند.
 
 ## به‌روزرسانی
 
@@ -26,8 +30,9 @@
 Run from the root of this folder on Windows. The commands below use synthetic inputs. The build directory must be new. Only the two ZIPs and `SHA256SUMS.txt` are release assets. The generated `source/Kavosh` contains the approved repository files. Review its diff and contents separately before publishing.
 
 ```powershell
-.\GPO-Doctor\tests\Test-Offline.ps1
+.\Domain-Doctor\tests\Test-Offline.ps1
 .\qa\Test-Accuracy.ps1
+.\qa\Test-Archive.ps1
 .\qa\Test-Collector.ps1
 $build = Join-Path $env:TEMP ('Kavosh-build-' + [guid]::NewGuid().ToString('N'))
 .\qa\Build-Release.ps1 -Destination $build
@@ -40,4 +45,4 @@ For each release use a stable tag matching `kavosh-vX.Y.Z`. Increment the indivi
 
 ## License
 
-[MIT](LICENSE) applies to the Kavosh tools in this directory. The scope excludes other projects in the parent repository. See the [KIRP notices](AmIExpose/KIRP/THIRD-PARTY.md) and [Domain Doctor notices](GPO-Doctor/THIRD-PARTY.md). Use only on systems you are authorized to administer.
+[MIT](LICENSE) applies to the code and documentation for the Kavosh tools in this directory. The company logo in the SVG and embedded reports is excluded. The scope excludes other projects in the parent repository. See the [KIRP notices](Server-Triage/THIRD-PARTY.md) and [Domain Doctor notices](Domain-Doctor/THIRD-PARTY.md). Use only on systems you are authorized to administer.

@@ -26,7 +26,7 @@ function Invoke-WebRequest([switch]$UseBasicParsing,$Uri,$OutFile,$TimeoutSec,$M
     [IO.File]::Copy($archive,$OutFile)
 }
 try{
-    foreach($part in 'AmIExpose/KIRP','GPO-Doctor'){
+    foreach($part in 'Server-Triage','Domain-Doctor'){
         $src=Join-Path $buildDir "source/Kavosh/$part"
         $tool=[IO.File]::ReadAllText("$src\Tool.json") | ConvertFrom-Json
         $label="$($tool.Id)-$($tool.Version)"
@@ -34,9 +34,9 @@ try{
         $hash=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
         $digestLine=$hash+'  '+$label+'.zip'
         Assert-Release ($digestLine -cin [IO.File]::ReadAllLines("$buildDir\SHA256SUMS.txt")) 'Published digest'
-        $url="https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.0.0/$label.zip"
+        $url="https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.1.0/$label.zip"
         $item=@{name="$label.zip";digest="sha256:$hash";size=(Get-Item -LiteralPath $archive).Length;state='uploaded';browser_download_url=$url}
-        $mock=@(@{tag_name='kavosh-v1.0.0';assets=@($item);draft=$false;prerelease=$false})
+        $mock=@(@{tag_name='kavosh-v1.1.0';assets=@($item);draft=$false;prerelease=$false})
         $updater=Join-Path $src 'Update-Kavosh.ps1'
         $info=& $updater -Action Check
         Assert-Release ($info.Available -eq $tool.Version -and -not $info.UpdateAvailable) 'Current version'

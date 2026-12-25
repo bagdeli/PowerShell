@@ -1,0 +1,40 @@
+@echo off
+setlocal
+set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if exist "%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe" set "PS=%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+echo 1. Check and update Kavosh in a separate folder
+echo 2. Prepare or refresh ClamAV on a clean connected workstation
+echo 3. Get Microsoft Process Explorer x64 and its license
+echo 4. Update Microsoft Defender signatures
+echo 5. Show prerequisites
+echo Q. Exit
+"%SystemRoot%\System32\choice.exe" /C 12345Q /N /M "Choose [1-5/Q] "
+if errorlevel 7 goto failed
+if errorlevel 6 exit /b 0
+if errorlevel 5 (set "TASK=ShowPrerequisites") else if errorlevel 4 (set "TASK=Defender") else if errorlevel 3 (set "TASK=ProcessExplorer") else if errorlevel 2 (set "TASK=ClamAV") else if errorlevel 1 (goto release) else (exit /b 0)
+if /I "%TASK%"=="ShowPrerequisites" goto perform
+"%SystemRoot%\System32\choice.exe" /C YN /N /M "Proceed with %TASK% on this machine? [Y/N] "
+if errorlevel 3 goto failed
+if errorlevel 2 exit /b 0
+if not errorlevel 1 exit /b 0
+:perform
+"%PS%" -NoLogo -NoProfile -File "%~dp0Update-Kavosh.ps1" -Action %TASK%
+if errorlevel 1 goto failed
+pause
+exit /b 0
+:release
+echo Checking the official bagdeli/PowerShell GitHub releases...
+"%PS%" -NoLogo -NoProfile -File "%~dp0Update-Kavosh.ps1" -Action Check
+if errorlevel 1 goto failed
+"%SystemRoot%\System32\choice.exe" /C YN /N /M "Install a newer version in a separate folder if available? [Y/N] "
+if errorlevel 3 goto failed
+if errorlevel 2 exit /b 0
+if not errorlevel 1 exit /b 0
+"%PS%" -NoLogo -NoProfile -File "%~dp0Update-Kavosh.ps1" -Action Install
+if errorlevel 1 goto failed
+pause
+exit /b 0
+:failed
+echo Update failed. Review the error above. Your current copy is unchanged.
+pause
+exit /b 1

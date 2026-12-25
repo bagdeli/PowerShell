@@ -1,9 +1,9 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 # Synthetic render and scan simulation only. Do not execute Collect.ps1 or any engine.
 [CmdletBinding()]
-param()
+param([string]$ExampleFolder)
 $ErrorActionPreference='Stop'
-$base=Join-Path (Split-Path -Parent $PSScriptRoot) 'AmIExpose\KIRP'
+$base=Join-Path (Split-Path -Parent $PSScriptRoot) 'Server-Triage'
 $leaf='Kavosh-render-'+[guid]::NewGuid().ToString('N')
 $parent=(Get-Item -LiteralPath ([IO.Path]::GetTempPath())).FullName.TrimEnd('\')
 $root=(New-Item -Path (Join-Path $parent $leaf) -ItemType Directory).FullName
@@ -22,13 +22,21 @@ try {
     $leads=New-Object Collections.ArrayList
     $preview=New-Object Collections.ArrayList
     $features=@(); $apps=@(); $services=@(); $hot=@(); $counts=@{'Security / 4624 / Logon success'=3}
+    $activity=@{}
     $machine='QA-01'; $brand='Kavosh'; $caseId='synthetic'; $os=@{Caption='QA <sample>';Version='10';BuildNumber='1'}
     $principal=@{Identity=@{Name='EXAMPLE\qa'}}
     $toolVersion=([IO.File]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version
     $started=[datetime]::UtcNow; $from=$started.AddDays(-1).ToString('o'); $to=$started.ToString('o'); $Days=1
     $Mode='Evidence'; $Engine='Auto'; $scanReview=0; $exitStatus=0
     $scanDir=(New-Item -Path "$root\09_Scan" -ItemType Directory).FullName
+    . "$base\LogArchive.ps1"
+    . "$base\ImageAudit.ps1"
     foreach($part in 'Core','Scan','Report'){. "$base\Modules\$part.ps1"}
+    foreach($row in @('2026-01-01T23:59:59Z','2026-01-02T00:00:00Z','2026-01-02T09:00:00Z')){
+        Add-SelectedRecord ([pscustomobject]@{UTC=$row;EventID=4624;Channel='Security';LogonType='10'})
+    }
+    Assert-Render ($activity.Count -eq 2 -and $activity['2026-01-02'].Selected -eq 2) 'Midnight UTC bucket boundary'
+    Assert-Render ($activity['2026-01-02'].RemoteInteractive -eq 2 -and $activity['2026-01-02'].SuccessfulLogons -eq 2) 'Remote interactive as subset'
     function Start-Process($FilePath,$WorkingDirectory,$ArgumentList,[switch]$NoNewWindow,[switch]$Wait,[switch]$PassThru,$RedirectStandardOutput,$RedirectStandardError){
         [IO.File]::WriteAllText($RedirectStandardOutput,$script:sample)
         [IO.File]::WriteAllText($RedirectStandardError,'')
@@ -36,7 +44,7 @@ try {
     }
     function Get-CimInstance {throw 'No live providers in this test.'}
     Invoke-Triage
-    Assert-Render ($runs.Count -eq 0 -and $notes[0] -match 'Evidence only') 'Evidence mode skips scanners'
+    Assert-Render ($runs.Count -eq 0 -and $notes[0] -match 'General scanning was not requested') 'Evidence mode skips general scanning'
     Snapshot '09_Scan/Test' {[pscustomobject]@{Name='Synthetic'}}
     Assert-Render ($status[0].State -eq 'OK' -and $status[0].Rows -eq 1) 'Snapshot row count'
     Mark 'Optional' SKIP 0 'Fixture'
@@ -44,6 +52,9 @@ try {
     Publish
     $summary=[IO.File]::ReadAllText("$root\Summary.json") | ConvertFrom-Json
     Assert-Render ($summary.Version -eq $toolVersion -and $summary.EventCounts[0].Count -eq 3) 'Version and event count'
+    Assert-Render ($summary.DayTotalsMatch -and $summary.SelectedRecords -eq 3 -and $summary.DailyActivity.Count -eq 2) 'JSON totals reconcile'
+    Assert-Render (@(Import-Csv -LiteralPath "$root\DailyActivity.csv").Count -eq 2) 'CSV day count matches'
+    Assert-Render ('SECURITY_LIMIT' -in $summary.Review.Code) 'Missing security timeline is visible'
     Assert-Render ($summary.Skipped -eq 1 -and $summary.Empty -eq 1 -and $summary.FailedOrPartial -eq 0) 'Coverage categories'
     Assert-Render ([IO.File]::ReadAllText("$root\Report.html").Contains('QA &lt;sample&gt;')) 'HTML escapes evidence'
     Assert-Render ([IO.File]::ReadAllText("$root\Forensic.txt").Contains('Synthetic')) 'Snapshot in text'
@@ -62,12 +73,102 @@ try {
     $after=[IO.File]::ReadAllText("$root\Summary.json") | ConvertFrom-Json
     Assert-Render ($after.PlannedExitCode -eq 3 -and $after.ScannerRuns.Count -eq 3 -and $after.ScannerReviews -eq 2 -and $after.FailedOrPartial -eq 2) 'Combined gaps and review'
     Assert-Render ([IO.File]::ReadAllText("$root\Report.html").Contains('0002-Defender.err.log')) 'Engine stderr linked by name'
+    $originalBase=$base
     $base=$root
     [void][IO.Directory]::CreateDirectory("$root\Offline")
     [IO.File]::WriteAllText("$root\Offline\Files.csv",'sample')
     $OfflineHash='0'*64; $rejected=$false
     try{Resolve-Clam}catch{$rejected=$_.Exception.Message -like '*independently supplied digest*'}
     Assert-Render $rejected 'Unapproved offline inventory rejected before engine use'
+    $base=$originalBase
+    $activity=@{}; $counts=@{}
+    Publish
+    $none=[IO.File]::ReadAllText("$root\Summary.json") | ConvertFrom-Json
+    Assert-Render ($none.SelectedRecords -eq 0 -and $none.DailyActivity.Count -eq 0) 'No events do not produce invented daily values'
+    $caseId='SYNTHETIC-DEMO-01';$machine='EXAMPLE-SRV01';$brand="Kavosh Etela'at Radin Parsian"
+    $os=@{Caption='Windows Server 2022 (simulated)';Version='10.0';BuildNumber='20348'}
+    $started=([datetime]'2026-12-15T00:00:00Z').ToUniversalTime()
+    $Days=14; $from=$started.AddDays(-14).ToString('o'); $to=$started.ToString('o')
+    $Mode='Evidence';$Engine='Auto';$scanReview=0;$exitStatus=2
+    $runs.Clear();$notes.Clear();$status.Clear()
+    $noteText='Synthetic example only. No live server was accessed. All counts and identities are simulated.'
+    Note $noteText
+    Role 'File server' 'Simulated role'
+    $dailyTargets=@(38,51,43,76,45,34,32,50,59,46,57,92,71,55)
+    $errorsByDay=@(1,2,4,11,1,1,1,3,6,2,1,28,5,4)
+    $total=0
+    $fixtureRows=New-Object Collections.ArrayList
+    $csvFlags=@{}
+    if($PSVersionTable.PSVersion.Major -lt 6){$csvFlags.NoTypeInformation=$true}
+    for($i=0;$i -lt 14;$i++){
+        for($j=0;$j -lt $dailyTargets[$i];$j++){
+            $id=if($j -lt $errorsByDay[$i]){4625}else{4624}
+            $label=if($id -eq 4625){'Logon failed'}else{'Logon success'}
+            $utc=$started.AddDays($i-14).AddMinutes($j*11).ToString('o')
+            $record=[pscustomobject]@{UTC=$utc;Channel='Security';EventID=$id;RecordID=(1000+$total);Action=$label;Subject='';LogonType='10';Target='alex';Domain='EXAMPLE';SourceAddress='192.0.2.17'}
+            if($i -eq 13 -and $j -in 50,51){
+                $record.EventID=if($j -eq 50){4720}else{4726};$id=$record.EventID
+                $record.Action=if($j -eq 50){'User created'}else{'User deleted'};$label=$record.Action
+                $record.Subject='ops-demo';$record.Target='temporary-demo';$record.SourceAddress='';$record.LogonType=''
+            }
+            Add-SelectedRecord $record
+            [void]$fixtureRows.Add($record)
+            $counts["Security / $id / $label"]++;$total++
+            if($i -eq 13 -and $j -ge ($dailyTargets[$i]-8)){[void]$preview.Insert(0,$record)}
+        }
+    }
+    foreach($source in '01_System/Context','01_System/OS','01_System/Hardware','02_Volatile/Processes','03_Identity/Profiles','04_Security/Firewall','05_Software/Services','06_Roles/Signals'){Mark $source OK 1 'Synthetic observation'}
+    Mark '07_Events/Security' OK 749 'Synthetic observation'
+    Mark '07_Events/System' OK 23 'Synthetic observation'
+    Mark '08_Timeline/Security' OK $total 'Selected records'
+    Mark '07_Events/Application' ERROR 0 'Simulated read error'
+    Mark '04_Security/TPM' SKIP 0 'Simulated skip'
+    Mark '04_Security/Detections' EMPTY 0 'No objects in sample'
+    [void][IO.Directory]::CreateDirectory("$root\08_Timeline")
+    $fixtureRows | Sort-Object UTC -Descending | Export-Csv -LiteralPath "$root\08_Timeline\Security.csv" -Encoding UTF8 @csvFlags
+    $archive=[pscustomobject]@{
+        Saved=2;EventRecords=772;StoredBytes=315000;Limited=1;Skipped=0;Clears=0;Created=1;Deleted=1
+        Audit=@(foreach($a in $fixtureRows|Where-Object EventID -in 4720,4726){
+            [pscustomobject]@{UTC=$a.UTC;Host=$machine;Channel='Security';RecordID=$a.RecordID;EventID=$a.EventID;Action=$a.Action;Actor=$a.Subject;ActorDomain='EXAMPLE';LogonID='0x123';Target=$a.Target;TargetDomain='EXAMPLE';Outcome='Audit success'}
+        })
+        Entries=@(
+            [pscustomobject]@{Host=$machine;Channel='Security';State='OK';Format='EVTX';Records=749;HistoryHours=360;OldestAvailableUtc='2026-11-29T23:59:00Z';NewestAvailableUtc='2026-12-14T23:59:00Z';FromUtc=$from;ToUtc=$to;SavedFromUtc=$from;Bytes=295000;Detail='Simulated archive.'}
+            [pscustomobject]@{Host=$machine;Channel='System';State='OK';Format='EVTX';Records=23;Bytes=20000;FromUtc=$from;ToUtc=$to;SavedFromUtc=$from;Detail='Simulated archive.'}
+            [pscustomobject]@{Host=$machine;Channel='Application';State='ERROR';Format='EVTX';Records=0;Bytes=0;FromUtc=$from;ToUtc=$to;Detail='Simulated access error.'}
+        )
+    }
+    $imageResult=[pscustomobject]@{Depth='Quick';State='PARTIAL';Targets=72;Associations=99;Detections=0;Unconfirmed=3;Scanner='ClamAV (simulated)';Exit=0;Detail='Three associations lack readable files.'}
+    Publish -Simulated
+    $demo=[IO.File]::ReadAllText("$root\Summary.json")|ConvertFrom-Json
+    $page=[IO.File]::ReadAllText("$root\Report.html")
+    $fa=[IO.File]::ReadAllText("$root\Report.fa.html")
+    Assert-Render ($fa.Contains('lang="fa" dir="rtl"') -and $fa.Contains('ورودهای ناموفق') -and $fa.Contains('بررسی کمبود شواهد')) 'Persian direction and triage guidance'
+    Assert-Render ($fa.Contains("$total رکورد در 14 روز") -and $fa.Contains('70 رخداد منتخب')) 'Persian activity and failure counts'
+    Assert-Render ($fa.Contains("href='Report.html'") -and $page.Contains("href='Report.fa.html'")) 'Language navigation both ways'
+    $sourceLogo=[Convert]::ToBase64String([IO.File]::ReadAllBytes("$base\assets\Kavosh.svg"))
+    Assert-Render ($fa.Contains($sourceLogo) -and $page.Contains($sourceLogo)) 'Same company SVG in both views'
+    Assert-Render ($fa.Contains('ops-demo') -and $page.Contains('temporary-demo') -and $fa.Contains('ClamAV (simulated)')) 'Actor, target and image summary'
+    Assert-Render ($demo.SelectedRecords -eq ($dailyTargets|Measure-Object -Sum).Sum -and $demo.DayTotalsMatch) 'Independent daily reference totals'
+    Assert-Render (($demo.DailyActivity | Measure-Object FailedLogons -Sum).Sum -eq ($errorsByDay | Measure-Object -Sum).Sum) 'Failed logons by day'
+    Assert-Render ($demo.Simulated -and $page.Contains('SIMULATED EXAMPLE') -and $page.Contains("$total records across 14 dates")) 'Example is marked synthetic, HTML and JSON agree'
+    $audit=& "$base\Test-KavoshReport.ps1" -Path $root -FullTimeline
+    Assert-Render ($audit.Consistent -and $audit.TimelineRecounted -and $LASTEXITCODE -eq 0) "Full timeline reconciliation $($audit.Differences)"
+    try{
+        [IO.File]::WriteAllText("$root\Report.fa.html",$fa.Replace("<b>$total</b>",'<b>750</b>'))
+        $audit=& "$base\Test-KavoshReport.ps1" -Path $root
+        Assert-Render (-not $audit.Consistent -and $LASTEXITCODE -eq 2 -and 'Report.fa.html card 1' -in $audit.Differences) 'A changed Persian metric is rejected'
+    }finally{[IO.File]::WriteAllText("$root\Report.fa.html",$fa)}
+    $badRows=Import-Csv -LiteralPath "$root\08_Timeline\Security.csv" -Encoding UTF8
+    $badRows[0].EventID='4625'
+    $badRows | Export-Csv -LiteralPath "$root\08_Timeline\Security.csv" -Encoding UTF8 @csvFlags
+    $audit=& "$base\Test-KavoshReport.ps1" -Path $root -FullTimeline
+    Assert-Render (-not $audit.Consistent -and $LASTEXITCODE -eq 2) 'Same row count with a changed event is detected'
+    if($ExampleFolder){
+        $dest=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ExampleFolder)
+        [void][IO.Directory]::CreateDirectory($dest)
+        [IO.File]::WriteAllText((Join-Path $dest 'Example-Report.html'),$page.Replace("href='Report.fa.html'","href='Example-Report.fa.html'").Replace("`r`n","`n"))
+        [IO.File]::WriteAllText((Join-Path $dest 'Example-Report.fa.html'),$fa.Replace("href='Report.html'","href='Example-Report.html'").Replace("`r`n","`n"))
+    }
     Write-Output "PASS $nTests collector checks on PowerShell $($PSVersionTable.PSVersion)"
 }finally{
     $own=Get-Item -LiteralPath $root -Force

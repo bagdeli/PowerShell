@@ -11,16 +11,16 @@ $public=Join-Path $dest 'source\Kavosh'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -AssemblyName System.IO.Compression
 $utf8=New-Object Text.UTF8Encoding($false)
-$common=@('LICENSE','README.md','AGENTS.md','Tool.json','Update.cmd','Update-Kavosh.ps1','THIRD-PARTY.md')
+$common=@('Test-KavoshArchive.ps1','LogArchive.ps1','ImageAudit.ps1','Prepare-Offline.ps1','LICENSE','README.md','AGENTS.md','Tool.json','Test-KavoshReport.ps1','Update.cmd','Update-Kavosh.ps1','THIRD-PARTY.md')
 $packages=[ordered]@{
- 'AmIExpose/KIRP'=$common+@(
-   'Case-Record.txt','Run.cmd','Collect.ps1','Prepare-Offline.ps1','Verify.ps1',
+ 'Server-Triage'=$common+@(
+   'Case-Record.txt','Start Server Triage.cmd','Run.cmd','assets/Kavosh.svg','assets/ReportLanguage.ps1','assets/fa.json','assets/report.css','assets/report.js','examples/Example-Report.html','examples/Example-Report.fa.html','Collect.ps1','Verify.ps1',
    'Modules/Core.ps1','Modules/Events.ps1','Modules/Inventory.ps1','Modules/Report.ps1','Modules/Roles.ps1','Modules/Scan.ps1')
- 'GPO-Doctor'=$common+@(
-   'Check Membership.cmd','Report Only.cmd','Start Domain Doctor.cmd','Start GPO Doctor.cmd','Invoke-KavoshGpoDoctor.ps1',
-   'assets/Kavosh.svg','assets/report.css','assets/report.js',
-   'lib/Controllers.ps1','lib/Core.ps1','lib/Directory.ps1','lib/HostHealth.ps1','lib/PolicyCopies.ps1','lib/PolicyResults.ps1','lib/Repairs.ps1','lib/Report.ps1',
-   'packages/README.md','packages/Install-OptionalRsat.ps1','tests/Test-Offline.ps1','examples/Example-Report.html')
+ 'Domain-Doctor'=$common+@(
+   'Check Membership.cmd','Report Only.cmd','Start Domain Doctor.cmd','Start GPO Doctor.cmd','Invoke-KavoshDomainDoctor.ps1','Invoke-KavoshGpoDoctor.ps1',
+   'assets/Kavosh.svg','assets/ReportLanguage.ps1','assets/fa.json','assets/report.css','assets/report.js',
+   'lib/Archive.ps1','lib/Controllers.ps1','lib/Core.ps1','lib/Directory.ps1','lib/HostHealth.ps1','lib/PolicyCopies.ps1','lib/PolicyResults.ps1','lib/Repairs.ps1','lib/Report.ps1',
+   'packages/README.md','packages/Install-OptionalRsat.ps1','tests/Test-Offline.ps1','examples/Example-Report.html','examples/Example-Report.fa.html')
 }
 function Copy-ApprovedFile([string]$Path) {
     $from=Join-Path $root $Path
@@ -40,12 +40,19 @@ function Copy-ApprovedFile([string]$Path) {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
     [IO.File]::Copy($from,$to)
 }
-foreach($shared in 'README.md','AGENTS.md','AmIExpose/AGENTS.md','LICENSE','.gitignore','.gitattributes','qa/Build-Release.ps1','qa/Test-Accuracy.ps1','qa/Test-Release.ps1','qa/Test-Collector.ps1'){
+foreach($shared in 'README.md','AGENTS.md','LICENSE','.gitignore','.gitattributes','qa/Build-Release.ps1','qa/Test-Accuracy.ps1','qa/Test-Release.ps1','qa/Test-Collector.ps1','qa/Test-Archive.ps1'){
     Copy-ApprovedFile $shared
 }
-if((Get-FileHash "$root\AmIExpose\KIRP\Update-Kavosh.ps1").Hash -ne (Get-FileHash "$root\GPO-Doctor\Update-Kavosh.ps1").Hash){
+if((Get-FileHash "$root\Server-Triage\Update-Kavosh.ps1").Hash -ne (Get-FileHash "$root\Domain-Doctor\Update-Kavosh.ps1").Hash){
     throw 'The updater copies differ.'
 }
+foreach($module in 'Test-KavoshArchive.ps1','ImageAudit.ps1','LogArchive.ps1','Prepare-Offline.ps1'){
+    if((Get-FileHash "$root\Server-Triage\$module").Hash -ne (Get-FileHash "$root\Domain-Doctor\$module").Hash){throw "Shared file differs: $module"}
+}
+foreach($asset in 'report.css','report.js','Kavosh.svg','ReportLanguage.ps1'){
+    if((Get-FileHash "$root\Server-Triage\assets\$asset").Hash -ne (Get-FileHash "$root\Domain-Doctor\assets\$asset").Hash){throw "Shared report asset differs: $asset"}
+}
+if((Get-FileHash "$root\Server-Triage\Test-KavoshReport.ps1").Hash -ne (Get-FileHash "$root\Domain-Doctor\Test-KavoshReport.ps1").Hash){throw 'Report validators differ.'}
 $hashes=foreach($relative in $packages.Keys){
     $folder=Join-Path $public $relative
     $list=$packages[$relative]
@@ -54,7 +61,7 @@ $hashes=foreach($relative in $packages.Keys){
     if($info.Id -cnotin 'KIRP','DomainDoctor' -or $info.Version -notmatch '^\d+\.\d+\.\d+$' -or
        $info.Repository -cne 'bagdeli/PowerShell'){throw 'Review the package identity.'}
     $label="$($info.Id)-$($info.Version)"
-    $entry=if($info.Id -eq 'KIRP'){'Collect.ps1'}else{'Invoke-KavoshGpoDoctor.ps1'}
+    $entry=if($info.Id -eq 'KIRP'){'Collect.ps1'}else{'Invoke-KavoshDomainDoctor.ps1'}
     foreach($doc in $entry,'README.md','AGENTS.md'){
         if(-not [IO.File]::ReadAllText((Join-Path $folder $doc)).Contains($info.Version)){throw "Version missing in $relative/$doc"}
     }

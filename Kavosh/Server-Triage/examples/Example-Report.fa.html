@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name='kavosh-json-sha256' content='40D81558A1CF74635F54A93FDE715CCB64EB6176835EC44B3E1602CE36F32B32'>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rGhiMQHBZaSSjp2yz7/f8vCpH7EkORzskeHzLdC3cRA='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>EXAMPLE-SRV01 | Kavosh Server Triage</title><style>:root{--ink:#152e43;--navy:#0b2942;--muted:#51667a;--blue:#1261ad;--teal:#017666;--line:#d9e3eb;--red:#af372e;--gold:#91530b;--green:#006654;--paper:#f2f6f9}
+*{box-sizing:border-box}
+html{scroll-padding-top:68px}
+body{margin:0;color:var(--ink);background:var(--paper);font:14px/1.48 "Segoe UI",Tahoma,Arial,sans-serif;font-variant-numeric:tabular-nums}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #218ea6;outline-offset:3px}
+h1,h2,h3,p{margin:0}
+button,input,select{font:inherit}
+button,summary,th[tabindex]{cursor:pointer}
+.wrap{width:93%;max-width:1490px;margin:auto}
+.top,.brand,.stats,.titlebar,.pair,.subtle,.nav,.toolbar,.legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top,.titlebar,.subtle{justify-content:space-between}
+header,nav{background:#fff}
+.top{min-height:76px;padding:12px 0}
+.brand img{width:44px;height:52px;object-fit:contain}
+.brand strong{display:block;color:var(--navy);font-size:18px;line-height:1.3;letter-spacing:-.25px}
+.brand small,.stamp,.note,.panel p,.band p,.focus p,.subtle{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.stamp{text-align:right;font-size:12px}
+.stamp b{display:inline-block;margin-bottom:3px;color:var(--teal);font-size:11px;letter-spacing:1.4px;text-transform:uppercase}
+.hero{background:linear-gradient(112deg,#0a233a 6%,#0d364e 70%,#08545d);color:white;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;inset:0 0 0 32%;background:repeating-radial-gradient(ellipse 66% 182% at 70% 184%,transparent 0,transparent 11px,#70ded323 12px,transparent 13px);pointer-events:none}
+.titlebar{position:relative;z-index:1;min-height:142px;padding:23px 0}
+.titlebar>div{min-width:0;max-width:100%}
+.hero h1{font-size:34px;letter-spacing:-1px;line-height:1.22;font-weight:650;overflow-wrap:anywhere}
+.hero p{color:#d2e8ed;margin-top:7px;overflow-wrap:anywhere}
+.label,.over{font-size:11px;font-weight:700;letter-spacing:1.55px;text-transform:uppercase}
+.over{color:#7fe6d2;margin-bottom:5px}
+.label{color:var(--teal);margin-bottom:5px}
+.hero button{color:white;border:1px solid #82c2cc;background:#0d344bc9;border-radius:7px;padding:9px 16px;font-weight:600;font-size:13px}
+.hero button:hover{background:#036876}
+nav{border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;box-shadow:0 2px 6px #09193207}
+.nav{flex-wrap:nowrap;overflow-x:auto;gap:25px;scrollbar-width:thin}
+.nav a{white-space:nowrap;display:block;font-size:13px;font-weight:600;color:#36516b;padding:14px 0;border-bottom:3px solid transparent}
+.nav a:hover,.nav a:focus,.nav a.active{color:var(--teal);text-decoration:none;border-color:#099e8d}
+main{padding-bottom:18px}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:20px auto}
+.stat{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:11px;padding:15px 16px 14px;min-height:106px;gap:4px;color:#40576c;font-size:13px;line-height:1.35;box-shadow:0 2px 5px #0f375006}
+.stat:hover{border-color:#8baec1;text-decoration:none;box-shadow:0 3px 8px #0f375010}
+.stat b{display:block;color:var(--navy);font-size:29px;font-weight:650;line-height:1.12;letter-spacing:-.75px}
+.stat .bar{height:4px;background:#e6edf2;margin-top:auto;border-radius:6px;position:relative;top:4px}
+.bar i{display:block;height:100%;border-radius:6px;background:#178a82}
+.stat.alert b{color:var(--red)}
+.stat.alert i{background:#d85e51}
+.stat.caution b{color:var(--gold)}
+.stat.caution i{background:#de9b30}
+.panel,.focus,.band{background:white;border:1px solid var(--line);border-radius:12px;margin:15px 0;padding:19px 22px;min-width:0}
+.pair{display:grid;grid-template-columns:1fr 1fr;align-items:stretch;gap:16px}
+.pair>div{margin:0}
+.focus h2,.band h2{color:var(--navy);font-size:20px;letter-spacing:-.35px;margin-bottom:5px}
+.focus ol{list-style:none;padding:0;counter-reset:queue;margin:12px 0 0}
+.focus li{display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:10px;padding:9px 0;border-top:1px solid #e8eef3;overflow-wrap:anywhere}
+.focus li:last-child{padding-bottom:0}
+.focus li:before{counter-increment:queue;content:counter(queue);grid-row:span 2;color:#11675f;text-align:center;background:#dcf4ef;border-radius:50%;width:23px;line-height:23px;height:23px;font-size:12px;font-weight:bold}
+.focus li br{display:none}
+.focus li .note{grid-column:2}
+.band p+p{margin-top:7px}
+.legend{gap:8px 18px;font-size:12px;color:#40566c}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%}
+.strip{display:flex;height:11px;border-radius:5px;overflow:hidden;gap:2px;background:#eef2f6;margin:14px 0 9px}
+.strip i{display:block;min-width:2px}
+.g0{background:#078574}.g1{background:#db992e}.g2{background:#d8544a}.g3{background:#7865b4}.g4{background:#a9bac8}.g5{background:#3978bc}
+.toolbar{margin:19px 0;gap:9px}
+.toolbar input,.toolbar button,.toolbar select{background:#fff;border:1px solid #c6d5e0;color:var(--navy);padding:9px 13px;border-radius:7px;font-size:13px}
+.toolbar input{flex:1 1 250px;min-width:0}
+.toolbar button:hover{border-color:var(--teal)}
+.toolbar .note{font-size:12px}
+.panel p{margin:8px 0 12px}
+.row{display:flex;gap:14px;align-items:flex-start;border-top:1px solid #e8edf5;padding:16px 0}
+.row:first-of-type{margin-top:12px}
+.row:last-child{padding-bottom:0}
+.row h3{font-size:15px}
+.row p{margin:5px 0}
+.row code{font:11px Consolas,monospace;color:#536783}
+.row .action{color:var(--navy)}
+.row>div{min-width:0;overflow-wrap:anywhere}
+.section-title{font-size:21px;color:var(--navy);margin:26px 0 10px;letter-spacing:-.3px}
+summary{font-size:16px;font-weight:650;color:var(--navy);overflow-wrap:anywhere}
+summary::marker{color:#488698}
+.count{display:inline-block;font-size:12px;border-radius:15px;background:#eaf1f6;padding:1px 9px;margin-left:8px;color:#29486e;font-variant-numeric:tabular-nums}
+.scroll{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:8px;margin-top:12px}
+table{width:100%;font-size:13px;text-align:left;border-spacing:0;border-collapse:separate;font-variant-numeric:tabular-nums}
+thead th{background:#eef4f7;color:#32516a;position:sticky;top:0;z-index:1;font-size:12px}
+td,th{padding:10px 12px;border-bottom:1px solid #e3eaf3;vertical-align:top;min-width:83px;max-width:570px;overflow-wrap:anywhere;white-space:pre-line}
+th{white-space:nowrap}
+td{min-width:102px}
+td.wide{min-width:245px}
+tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#f8fafc}
+tbody tr:hover{background:#eefaf8}
+.tag{display:inline-block;font-size:11px;text-transform:uppercase;font-weight:700;letter-spacing:.25px;padding:3px 8px;line-height:1.45;border-radius:5px;color:#344e75;background:#edf2f9;white-space:normal;word-break:normal;overflow-wrap:normal}
+.good{color:var(--green);background:#dcf4ea}.bad{color:var(--red);background:#ffe5e1}
+.warn{color:var(--gold);background:#fff0d4}.unknown{background:#eceafa;color:#574299}
+.subtle{padding:22px 0;border-top:1px solid var(--line);font-size:12px}
+.subtle img{width:28px;height:28px}
+.subtle strong{font-size:14px;color:var(--navy)}
+[hidden]{display:none!important}
+thead th[aria-sort="ascending"]:after{content:" \2191"}
+thead th[aria-sort="descending"]:after{content:" \2193"}
+.sparks{display:flex;align-items:flex-end;justify-content:space-around;gap:4px;height:93px;margin:12px 0 0;border-bottom:1px solid var(--line);background:repeating-linear-gradient(0deg,#ebf1f5 0,#ebf1f5 1px,transparent 1px,transparent 30px)}
+.sparks span{display:flex;flex-direction:column-reverse;flex:1;max-width:62px;background:#158a81;border-radius:4px 4px 0 0;min-height:2px}
+.sparks b{display:block;background:#d95849;border-bottom:1px solid white}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:5px 0 9px}
+.mini{max-height:215px}
+.mini td,.mini th{font-size:12px;padding:8px;min-width:55px}
+.mini td:first-child{min-width:118px}
+.mini .tag{font-size:10px;padding:3px 6px}
+@media(max-width:1050px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.pair{grid-template-columns:minmax(0,1fr)}.stat{min-height:92px}}
+@media(max-width:680px){
+.stamp{text-align:left}.brand strong{font-size:16px}
+.top{gap:7px}.brand{gap:9px}.brand small{font-size:12px}
+.brand img{width:37px;height:37px}
+.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.stat{padding:10px 12px 13px;min-height:83px}
+.stat b{font-size:23px}
+.panel,.band,.focus{padding:14px}
+.hero h1{font-size:25px}.hero p{font-size:13px}
+.titlebar{padding:16px 0;min-height:0}
+.nav{gap:19px}
+.row{display:block}
+.row h3{margin-top:6px}
+.wide{min-width:184px}
+.wrap{width:94%}
+.toolbar input{flex-basis:100%}.toolbar select{max-width:100%}
+}
+.tools{display:flex;align-items:center;gap:12px}
+.language{padding:8px 14px;color:#edfffc;border:1px solid #82c2cc;border-radius:7px;line-height:1.55;font-weight:600;font-size:13px}
+.language:hover{background:#036876;text-decoration:none}
+[lang="fa"] body{font-family:"Vazirmatn","Segoe UI",Tahoma,sans-serif;line-height:1.75}
+[dir=rtl] :is(.brand strong,.stamp b,.over,.label,h1,h2,.tag){letter-spacing:normal}
+[dir=rtl] .stamp{text-align:end}
+[dir=rtl] :is(.stamp b,.over,.label,.tag){font-size:12px}
+[dir=rtl] .count{margin-left:0;margin-right:8px}
+[dir=rtl] .stat b{direction:ltr;text-align:right;line-height:1.28}
+[dir=rtl] .stat{line-height:1.7}
+[dir=rtl] .hero{background:linear-gradient(248deg,#0a233a 6%,#0d364e 70%,#08545d)}
+[dir=rtl] .hero:after{transform:scaleX(-1);inset:0 32% 0 0}
+[dir=rtl] table{text-align:right}
+[dir=rtl] td[dir=ltr]{text-align:left}
+[dir=rtl] td[dir=auto]{unicode-bidi:plaintext}
+[dir=rtl] .section-title{font-size:20px}
+.sparks,.ends,code,.brand small{direction:ltr;unicode-bidi:isolate}
+[dir=rtl] .brand small{display:block;text-align:right}
+[dir=rtl] .ends span{unicode-bidi:isolate}
+@media(max-width:620px){
+ .top{gap:6px;padding:10px 0}
+ .brand strong{font-size:16px}
+ .brand small{font-size:11px}
+ .brand img{width:35px;height:42px}
+ .brand{gap:10px}
+ .stamp,[dir=rtl] .stamp{text-align:start}
+ .titlebar{gap:12px;padding:16px 0}
+}
+.archive{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;align-items:center;margin:15px 0;padding:16px 21px;border:1px solid var(--line);border-inline-start:5px solid var(--teal);background:white;border-radius:10px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.archive a{color:var(--navy);font-size:14px}
+.archive.short{border-inline-start-color:#d58c20}
+.archive.short>div:first-child a{color:var(--gold)}
+.archive bdi{direction:ltr;display:inline-block}
+.scan-link{margin-block:12px}
+@media(max-width:850px){.archive{grid-template-columns:1fr}}
+@media print{
+.tools{display:none!important}
+html[dir=rtl] .hero{background:white}
+html[dir=rtl] .tag{font-size:7pt}
+
+@page{size:A4 landscape;margin:10mm}
+body{background:white;color:#111;font-size:10pt}
+.wrap{width:100%}
+nav,.toolbar,button,.bar,.hero:after{display:none!important}
+.hero,.hero p,.over{background:white;color:var(--navy)}
+.titlebar,.top{min-height:0;padding:5px 0}
+.hero h1{font-size:19pt}
+.stats{grid-template-columns:repeat(6,1fr)}
+.stat{min-height:0;padding:5px}
+.stat b{font-size:16pt}
+.panel,.focus,.band{padding:7px;margin:8px 0}
+.scroll{max-height:none;overflow:visible}
+table{table-layout:fixed;font-size:7.5pt}
+td,th,td.wide,.mini td,.mini th,.mini td:first-child{min-width:0;max-width:none;white-space:normal;overflow-wrap:anywhere;padding:4px;position:static}
+.tag{font-size:7pt;overflow-wrap:anywhere;padding:1px}
+.panel summary,h2{break-after:avoid}
+.row,tr,.sparks,.focus,.band{break-inside:avoid}
+.panel>div{display:block!important}
+thead{display:table-header-group}
+.pair{display:block}
+.pair>div{margin:8px 0}
+.strip,.legend,.sparks,.tag{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+</style></head><body>
+<header><div class="wrap top"><div class="brand"><img src="data:image/svg+xml;base64,PHN2ZyBpZD0iTGF5ZXJfMSIgZGF0YS1uYW1lPSJMYXllciAxIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NDIuMzEgMTEyMS4xNSI+PGRlZnM+PHN0eWxlPi5jbHMtMXtmaWxsOiMwMzI2NWM7fS5jbHMtMntmaWxsOiM4ZDkxOTc7fS5jbHMtM3tmaWxsOiMwMjU4ZjU7fTwvc3R5bGU+PC9kZWZzPjxwYXRoIGNsYXNzPSJjbHMtMSIgZD0iTTg3Mi43NSw0NS41N2MuMiwyLjEyLjQ4LDMuNzIuNDksNS4zMi4yOCwzMi43My0zLjYyLDY0LjgzLTE1LjA2LDk1LjY5LTEzLjYsMzYuNjgtMzYuMjQsNjctNjYuNjMsOTEuMzFDNzU4LjEsMjY0LjYsNzI0LjA1LDI5MC41Niw2OTAsMzE2LjU1Yy0zOC43OCwyOS42NC03Ny44Miw1OC45My0xMTYuNyw4OC40Mi0xNi44NiwxMi43OS0zNC4wOSwyNS4xMy01MC4yOSwzOC43Mi0zMi4zNiwyNy4xNC01MC40NSw2Mi40OS01NS4xNCwxMDQuMi0yLDE3LjgxLTEuNCwzNS45My0xLjQ3LDUzLjkyLS4xNiw0My4zMy4yNiw4Ni42Ni0uMTMsMTMwLS4yMywyNi4xOC02Ljk1LDUxLjE0LTE4LDc0LjczLTIyLjA1LDQ3LTU0LjU0LDg1LTk5LjUzLDExMS42Ni0yNi4zMiwxNS41Ny01NC44NCwyMy45MS04NS41NiwyNC0yNiwuMDktNTIsMC03OCwwLTEuNDEsMC0yLjgxLS4xMS01LjYzLS4yNCwxMi4yMi03LjE3LDIzLjM1LTEzLjM0LDM0LjEzLTIwLjA5LDQyLjctMjYuNzYsODIuNjItNTYuOTMsMTE0LjU2LTk2LjQxLDE1LjE2LTE4Ljc0LDI2LjQxLTM5LjY5LDMxLjI5LTYzLjUzYTExNC42MywxMTQuNjMsMCwwLDAsMi4yMS0yMi4zM2MuMTktNTguNjYuNy0xMTcuMzQsMC0xNzYtLjY1LTUxLjksMTcuNjEtOTcsNDYuMzQtMTM4Ljg1YTMxOC44OSwzMTguODksMCwwLDEsNTMuODEtNjAuMjJjMTIuMTctMTAuNTksMjUuMjEtMjAuMiwzOC4wNS0zMHE0NC44OC0zNC4yNiw4OS45NS02OC4yOEM2MjAuNTcsMjQzLDY1MS40NywyMjAuMDYsNjgyLDE5Ni42cTU4LTQ0LjY0LDExNS41LTkwYzI0LjE4LTE5LjEsNDcuNzgtMzguOTIsNzEuNjUtNTguNDFDODcwLjExLDQ3LjM4LDg3MS4yMSw0Ni42Nyw4NzIuNzUsNDUuNTdaIi8+PHBhdGggY2xhc3M9ImNscy0xIiBkPSJNNDk1LjM4LDEwNTguOTRjMTEuODctMTEuMDgsMjIuODctMjEuMTksMzMuNzItMzEuNDcsMjkuNS0yOCw1OS4xMy01NS44NCw4NC4xNy04OC4wNSwxNS44Ni0yMC40LDI5LjA5LTQyLjI1LDMzLjUyLTY4LjMsNC43My0yNy44OC0xLjY2LTUzLjYtMTYtNzcuNDlDNjE4LDc3Mi40LDU5OS45LDc1NS43NSw1ODIuMjQsNzM4LjhjLTE5LjU4LTE4LjgxLTM5LjEtMzcuNjgtNTktNTYuMTctMTAuOTItMTAuMTUtMTAuMjYtMjEtNC40MS0zMmExNDguMjcsMTQ4LjI3LDAsMCwxLDI2LjgyLTM1Ljg2YzQuMTQtNC4xMSw4LjIxLTguMywxMi41OC0xMi4xNSw3LjE2LTYuMzEsMTQuODEtNi43OCwyMi4yNS0xLDE3Ljg2LDEzLjkyLDM1Ljg3LDI3LjcsNTMuMTcsNDIuM0M2NTAsNjU3LjYzLDY2Niw2NzEuNzEsNjgxLDY4Ni43N2MxNi45MywxNywzMi4xLDM1LjYzLDQ0LjIxLDU2LjUzLDI0LjMyLDQyLDMzLjYyLDg2LjQ3LDIzLjI0LDEzNC40OS02LjkzLDMyLjA1LTIwLjEsNjEuMjctMzguNzYsODguMDgtMjIuNjgsMzIuNTgtNTAuNzcsNTkuNDMtODUuMDgsNzkuNTVhMTg3LjM3LDE4Ny4zNywwLDAsMS0yMSwxMC40NiwzMy4zNywzMy4zNywwLDAsMS0xMi41MywyLjkzQzU1OS42NiwxMDU5LjA1LDUyOC4xOSwxMDU4Ljk0LDQ5NS4zOCwxMDU4Ljk0WiIvPjxwYXRoIGNsYXNzPSJjbHMtMiIgZD0iTTQ5My45MSw2MzkuNjZjLS42MS0uNDgtLjg0LS41OC0uODQtLjY4LS40Ni0zMi4yNS0yLjQ5LTY0LjYyLDguNjktOTUuODdhMTY4LjE3LDE2OC4xNywwLDAsMSwzNC41LTU3LjM0YzE1LjE1LTE2LjYyLDMzLjE3LTI5Ljc2LDUwLjg4LTQzLjI5LDM4Ljc3LTI5LjYsNzcuOS01OC43MywxMTYuNTctODguNDYsMjguNTEtMjEuOTEsNTYuODQtNDQuMDcsODQuNjYtNjYuODUsMTctMTMuOTEsMzIuODMtMjkuMTksNDkuMTktNDMuODVhNi4zMyw2LjMzLDAsMCwxLDMuNy0xLjY1Yy0uNjcsMTItLjc0LDI0LjA1LTIuMTMsMzYtMy4xOSwyNy4yNy0xMy41Nyw1Mi0yOC4yOSw3NWEyMjguNDUsMjI4LjQ1LDAsMCwxLTQ5Ljc0LDU1LjY2Yy0zMS43MywyNS4zMy02NC4zNCw0OS41Ny05Ni43LDc0LjExQzY0MCw1MDAuOSw2MTUuMTgsNTE4Ljg3LDU5MC45NCw1MzcuNmMtMzAuMjcsMjMuMzktNTguMTgsNDkuMzEtODEuMzIsODBDNTA0LjIyLDYyNC43NCw0OTkuMjEsNjMyLjE5LDQ5My45MSw2MzkuNjZaIi8+PHBhdGggY2xhc3M9ImNscy0xIiBkPSJNMjQzLDEwNTcuNzhjMTYuNDgtMTMuMjQsMzMtMjYuNDIsNDkuNDMtMzkuNzQsMTguMzYtMTQuOSwzNi44MS0yOS43MSw1NC44OS00NC45NSwxOS42MS0xNi41MiwzOS4xOS0zMy4xMSw1OC4xMi01MC4zOWE0NjEuODQsNDYxLjg0LDAsMCwwLDU0LjQ1LTU5LjA5YzE0LjE1LTE4LjMyLDI4LjUzLTM2LjQ1LDQyLjU2LTU0Ljg2LDEyLjUyLTE2LjQyLDI0LjY5LTMzLjEsMzctNDkuNjYuNTctLjc2LDEuMjMtMS40NSwyLjgzLTMuMzF2MTAuMTNjMCwzNy4xNi4zMiw3NC4zMywwLDExMS40OS0uMiwyMy40LTkuNTUsNDMuNjMtMjMuNiw2MS45My0xNi42OCwyMS43MS0zNy42NSwzOS01OC4xMSw1Ni44OC0xOS44NCwxNy4zMS0zOS44NSwzNC40MS01OS40OSw1MS45M2E0MS4wNSw0MS4wNSwwLDAsMS0yOSwxMWMtNDEuMTYtLjI3LTgyLjMzLS4xNi0xMjMuNDktLjJoLTUuM1oiLz48cGF0aCBjbGFzcz0iY2xzLTEiIGQ9Ik00MDcuNDMsMzgzLjdjLTYuNDgsNy42NC0xMi4xNywxNC4zMi0xNy44NCwyMS0xOC4zMiwyMS42OS0zMi4wNyw0Ni4xNy00My42OCw3MS45M0ExNjMuNTgsMTYzLjU4LDAsMCwwLDMzOSw0OTMuOGMtMS4xNSwzLjYtMyw0LjM0LTYuNDcsNC4zNC00OS4xNS0uMTEtMTg3LjQ0LjA1LTIwNy40NC0uMTMtMjEuMS0uMTktMzcuMjItMTIuNzYtNDEuNjMtMzIuNjgtMS4xLTUtLjgzLTEwLjI2LS45NC0xNS40LS4xOC03LjgzLS4yNy0xNS42Ni0uMTUtMjMuNDkuMzctMjUuMDgsMTguMTEtNDIuNjUsNDMuMDktNDIuNjZxMTM2LjcxLS4wNywyNzMuNDMtLjA4Wm0tMTQ3LjI3LDY4di4wNmMxNy44NCwwLDM1LjY3LDAsNTMuNSwwLDcuODEsMCwxMi45MS00LjcsMTIuOTEtMTEuNTksMC02LjMxLTUuNDEtMTEuMDktMTIuOS0xMS4xcS01My4yNC0uMDYtMTA2LjQ5LDBjLTcuNSwwLTEyLjQ4LDQuNjctMTIuNDUsMTEuNDEsMCw3LDQuNTYsMTEuMjEsMTIuNDQsMTEuMjNDMjI0LjgzLDQ1MS43NCwyNDIuNSw0NTEuNywyNjAuMTYsNDUxLjdabS05Ni43My0xMC43NmEyMS43MSwyMS43MSwwLDAsMC0yMi0yMS43NywyMS42NSwyMS42NSwwLDEsMCwyMiwyMS43N1oiLz48cGF0aCBjbGFzcz0iY2xzLTEiIGQ9Ik0zMzUuMzUsNTMxLjQ1djEwOS42aC04Ljc4cS0xMDEuNTEsMC0yMDMsMGMtMjQuMzgsMC00MS0xNi44OC00MS4wNi00MS4zNiwwLTguMTYtLjA4LTE2LjMzLS4wOS0yNC41LDAtMjYuMzQsMTcuMzItNDQsNDMuNjctNDRxNzQuNzYtLjEzLDE0OS41LS4wNSwyNy43NSwwLDU1LjUsMEMzMzIuMzksNTMxLjE3LDMzMy42OCw1MzEuMzMsMzM1LjM1LDUzMS40NVptLTgyLjY3LDQ0LjI3djBjLTE1LjMyLDAtMzAuNjMsMC00NiwwLTcuMDYsMC0xMS44OCw0LjMyLTEyLDEwLjU3LS4xNCw2LjczLDQuNDksMTEuNTksMTEuNTcsMTEuNjFxNDUuOTQuMTIsOTEuOTEsMGM2Ljc5LDAsMTIuNDMtNS4zNiwxMi4zMi0xMS4yNi0uMTItNi4zNC01LjIxLTEwLjg4LTEyLjM4LTEwLjlDMjgzLDU3NS42OSwyNjcuODQsNTc1LjcyLDI1Mi42OCw1NzUuNzJaTTE0MS4zMyw2MDguMjhjMTEuNS4zLDIxLjc0LTkuMTksMjIuMTMtMjAuNTFhMjIsMjIsMCwwLDAtMjEuMTctMjIuNTcsMjEuNTUsMjEuNTUsMCwxLDAtMSw0My4wOFoiLz48cGF0aCBjbGFzcz0iY2xzLTEiIGQ9Ik0zMzUuOTIsNjc2LjIyYy0xLjY4LDI0LjUsMi41NCw0OC41Ni0zLjExLDcyLjI1YTg0LjksODQuOSwwLDAsMS0xNy4yOCwzNS4xLDguNDMsOC40MywwLDAsMS03LjE4LDMuNGMtNjEuMTUtLjEyLTEyMi4yOS0uMDUtMTgzLjQzLS4xMS0yNS4zNiwwLTQyLjM3LTE3LjExLTQyLjQyLTQyLjM2LDAtOC42Ni0uMS0xNy4zMywwLTI2LC4yNS0yNS4zMSwxNy4xNy00Mi4yLDQyLjU3LTQyLjI2LDM5LjE1LS4wOSw3OC4zLDAsMTE3LjQ2LDBoOTMuNFpNMjUyLjUsNzIwcS0yMi41LDAtNDUsMGMtNy44LDAtMTIuNzIsNC4yMi0xMi44NSwxMC44OC0uMTMsNy4xLDQuNjYsMTEuNzYsMTIuNTYsMTEuNzhxNDUuMjIuMTEsOTAuNDcsMGM3LjU5LDAsMTMtNS4xOCwxMi45LTExLjc0LS4xMi02LTYtMTAuOS0xMy4xLTEwLjkxUTI3NSw3MjAsMjUyLjUsNzIwWk0xMjAsNzMwLjczYy0uMSwxMiw5LjgyLDIyLjEyLDIxLjYyLDIyLjExLDExLjYyLDAsMjEuODgtMTAsMjItMjEuNDNhMjEuODcsMjEuODcsMCwwLDAtMjEuNzgtMjJBMjEuNDYsMjEuNDYsMCwwLDAsMTIwLDczMC43M1oiLz48cGF0aCBjbGFzcz0iY2xzLTMiIGQ9Ik0yNjAuMTYsNDUxLjdjLTE3LjY2LDAtMzUuMzMsMC01MywwLTcuODgsMC0xMi40LTQuMi0xMi40NC0xMS4yMywwLTYuNzQsNS0xMS40LDEyLjQ1LTExLjQxcTUzLjI1LDAsMTA2LjQ5LDBjNy40OSwwLDEyLjksNC43OSwxMi45LDExLjEsMCw2Ljg5LTUuMSwxMS41Ny0xMi45MSwxMS41OS0xNy44My4wNi0zNS42NiwwLTUzLjUsMFoiLz48cGF0aCBjbGFzcz0iY2xzLTMiIGQ9Ik0yNTIuNjgsNTc1LjcyYzE1LjE2LDAsMzAuMzEsMCw0NS40NiwwLDcuMTcsMCwxMi4yNiw0LjU2LDEyLjM4LDEwLjkuMTEsNS45LTUuNTMsMTEuMjUtMTIuMzIsMTEuMjZxLTQ2LC4xMS05MS45MSwwYy03LjA4LDAtMTEuNzEtNC44OC0xMS41Ny0xMS42MS4xMy02LjI1LDQuOTUtMTAuNTYsMTItMTAuNTcsMTUuMzIsMCwzMC42MywwLDQ2LDBaIi8+PHBhdGggY2xhc3M9ImNscy0zIiBkPSJNMjUyLjUsNzIwcTIyLjQ5LDAsNDUsMGM3LjEzLDAsMTMsNC45NCwxMy4xLDEwLjkxLjEyLDYuNTYtNS4zMSwxMS43Mi0xMi45LDExLjc0cS00NS4yNC4xNC05MC40NywwYy03LjksMC0xMi42OS00LjY4LTEyLjU2LTExLjc4LjEzLTYuNjYsNS4wNS0xMC44NywxMi44NS0xMC44OFEyMzAsNzIwLDI1Mi41LDcyMFoiLz48L3N2Zz4=" alt="Kavosh"><div><strong>Kavosh Server Triage</strong><small>Kavosh Etela&#39;at Radin Parsian &middot; v2.2.0</small></div></div>
+<div class="stamp"><b>نمونهٔ شبیه‌سازی‌شده · SIMULATED EXAMPLE</b><br>SYNTHETIC-DEMO-01</div></div></header>
+<div class="hero"><div class="wrap titlebar"><div><div class="over">ویندوز سرور &nbsp; / &nbsp; حالت Evidence</div><h1>EXAMPLE-SRV01</h1><p>Windows Server 2022 (simulated) &nbsp; / &nbsp; ساخت 20348 &nbsp; / &nbsp; بازهٔ درخواستی 14 روز</p></div><div class="tools"><a class='language' lang='en' hreflang='en' href='Example-Report.html'>English</a><button id="print">چاپ گزارش کامل</button></div></div></div>
+<nav><div class="wrap nav"><a href="#overview">نمای کلی</a><a href="#review">پیگیری</a><a href="#daily">فعالیت</a><a href="#counts">شمار رخدادها</a><a href="#latest">آخرین رکوردها</a><a href="#scans">اسکنرها</a><a href="#roles">نقش‌های سرور</a><a href="#archive">آرشیو لاگ</a><a href="#coverage">پوشش</a></div></nav>
+<main id="overview" class="wrap"><div class="stats"><a class='stat ' href='#counts'><b>749</b>رخدادهای منتخب</a><a class='stat ' href='#coverage'><b>11 / 14</b>منابع با وضعیت موفق<div class='bar'><i style='width:79%'></i></div></a><a class='stat alert' href='#coverage'><b>1</b>ناموفق یا ناقص<div class='bar'><i style='width:7%'></i></div></a><a class='stat caution' href='#coverage'><b>1</b>منابع بررسی‌نشده<div class='bar'><i style='width:7%'></i></div></a><a class='stat caution' href='#coverage'><b>1</b>منابع خالی<div class='bar'><i style='width:7%'></i></div></a><a class='stat ' href='#scans'><b>خاموش</b>اسکن‌های عمومی</a></div>
+<aside class='archive normal'><div><a href='#archive'><strong>گسترهٔ رکوردهای موجود در Security برابر 360 ساعت است</strong></a><p><bdi>2026-11-29T23:59:00Z</bdi> — <bdi>2026-12-14T23:59:00Z</bdi></p><p>زمان اولین و آخرین رکورد، پیوستگی لاگ را اثبات نمی‌کند. کوتاه بودن بازه به‌تنهایی دلیل پاک شدن لاگ نیست.</p></div><div><a href='#audit'><strong>پاک‌سازی ثبت‌شده 0 · رخداد ساخت کاربر 1 · رخداد حذف کاربر 1</strong></a><p>آرشیو · 2 فایل · 0.3 مگابایت دودویی · 772 رخداد · 1 مورد ناقص یا ناموفق · 0 بررسی‌نشده</p></div></aside><p class='scan-link'><a href='#image-scan'>بررسی آفلاین فایل‌های پردازش · ناقص (PARTIAL)</a></p>
+<div class="pair"><div class="focus"><div class="label">اولویت‌های بررسی</div><h2>شواهد نیاز به بررسی دارند</h2><p>3 مورد برای پیگیری &middot; 0 اسکن نیازمند بررسی</p><ol><li><strong>بررسی کمبود شواهد</strong><span class='note'>در Coverage.csv تعداد 1 بررسی ناقص ثبت شده است. پیش از استناد به شمارش‌ها، منابع ناقص را بررسی کنید. اگر دوباره داده می‌گیرید، پروندهٔ فعلی را نگه دارید.</span></li><li><strong>تحلیل ورودهای ناموفق</strong><span class='note'>70 رخداد منتخب با شناسهٔ 4625 در کانال Security ثبت شده است. حساب، وضعیت، نوع ورود و مبدأ را با ترافیک عادی و ورودهای موفق پس از آن مقایسه کنید.</span></li><li><strong>بررسی علت نبود داده</strong><span class='note'>1 منبع بررسی نشده و 1 منبع خالی است. نقش سرور، مدت نگهداری لاگ‌ها و تنظیمات ممیزی را پیش از تفسیر نبود شواهد بررسی کنید.</span></li></ol></div>
+<div class="band"><div class="label">فعالیت منتخب &middot; UTC</div><h2>749 رکورد در 14 روز</h2><div class='sparks'><span role='img' title='2026-12-01 UTC - منتخب 38، ورود ناموفق 1' aria-label='2026-12-01 UTC - منتخب 38، ورود ناموفق 1' style='height:41%'><b style='height:3%'></b></span><span role='img' title='2026-12-02 UTC - منتخب 51، ورود ناموفق 2' aria-label='2026-12-02 UTC - منتخب 51، ورود ناموفق 2' style='height:55%'><b style='height:4%'></b></span><span role='img' title='2026-12-03 UTC - منتخب 43، ورود ناموفق 4' aria-label='2026-12-03 UTC - منتخب 43، ورود ناموفق 4' style='height:47%'><b style='height:9%'></b></span><span role='img' title='2026-12-04 UTC - منتخب 76، ورود ناموفق 11' aria-label='2026-12-04 UTC - منتخب 76، ورود ناموفق 11' style='height:83%'><b style='height:14%'></b></span><span role='img' title='2026-12-05 UTC - منتخب 45، ورود ناموفق 1' aria-label='2026-12-05 UTC - منتخب 45، ورود ناموفق 1' style='height:49%'><b style='height:2%'></b></span><span role='img' title='2026-12-06 UTC - منتخب 34، ورود ناموفق 1' aria-label='2026-12-06 UTC - منتخب 34، ورود ناموفق 1' style='height:37%'><b style='height:3%'></b></span><span role='img' title='2026-12-07 UTC - منتخب 32، ورود ناموفق 1' aria-label='2026-12-07 UTC - منتخب 32، ورود ناموفق 1' style='height:35%'><b style='height:3%'></b></span><span role='img' title='2026-12-08 UTC - منتخب 50، ورود ناموفق 3' aria-label='2026-12-08 UTC - منتخب 50، ورود ناموفق 3' style='height:54%'><b style='height:6%'></b></span><span role='img' title='2026-12-09 UTC - منتخب 59، ورود ناموفق 6' aria-label='2026-12-09 UTC - منتخب 59، ورود ناموفق 6' style='height:64%'><b style='height:10%'></b></span><span role='img' title='2026-12-10 UTC - منتخب 46، ورود ناموفق 2' aria-label='2026-12-10 UTC - منتخب 46، ورود ناموفق 2' style='height:50%'><b style='height:4%'></b></span><span role='img' title='2026-12-11 UTC - منتخب 57، ورود ناموفق 1' aria-label='2026-12-11 UTC - منتخب 57، ورود ناموفق 1' style='height:62%'><b style='height:2%'></b></span><span role='img' title='2026-12-12 UTC - منتخب 92، ورود ناموفق 28' aria-label='2026-12-12 UTC - منتخب 92، ورود ناموفق 28' style='height:100%'><b style='height:30%'></b></span><span role='img' title='2026-12-13 UTC - منتخب 71، ورود ناموفق 5' aria-label='2026-12-13 UTC - منتخب 71، ورود ناموفق 5' style='height:77%'><b style='height:7%'></b></span><span role='img' title='2026-12-14 UTC - منتخب 55، ورود ناموفق 4' aria-label='2026-12-14 UTC - منتخب 55، ورود ناموفق 4' style='height:60%'><b style='height:7%'></b></span></div><div class='ends'><span>2026-12-01</span><span>اوج 92</span><span>2026-12-14</span></div><div class='legend'><span><i class='g0'></i>سایر رخدادهای منتخب</span><span><i class='g2'></i>ورودهای ناموفق</span></div><p style='margin-top:12px'>آخرین 14 روز دارای رکورد منتخب. روزهای بدون مشاهده نمایش داده نمی‌شوند. <a href='#daily'>نمایش همهٔ تاریخ‌ها</a></p></div></div>
+<p class="note" style="margin-top:12px">بازهٔ درخواستی از <bdi>2026-12-01T00:00:00.0000000Z</bdi> تا <bdi>2026-12-15T00:00:00.0000000Z</bdi> به وقت UTC است. وضعیت لحظه‌ای پس از این بازه ثبت شد. شمارش فقط رکوردهای منتخب را در بر می‌گیرد. کمبود لاگ، تنظیمات ممیزی، نگهداری و اختلاف ساعت بر نتیجه اثر می‌گذارند. این ابزار دربارهٔ نفوذ حکم قطعی نمی‌دهد.</p>
+<div class="toolbar"><input id="search" type="search" aria-label="جست‌وجو در تمام جدول‌ها" placeholder="جست‌وجوی منبع، شناسهٔ رخداد، کانال، حساب یا عملیات">
+<select id="level" aria-label="فیلتر وضعیت"><option value="">همهٔ وضعیت‌ها</option><option value="bad">اولویت بالا و خطاها</option><option value="warn">نیازمند بررسی و ناقص</option><option value="unknown">بررسی‌نشده یا خالی</option><option value="good">عملیات موفق</option></select>
+<button id="clear">پاک کردن</button><button id="open">باز کردن همه</button><button id="close">بستن همه</button><span class="note" id="n" aria-live="polite">همهٔ مشاهدات</span></div>
+<section data-group>
+<details class='panel' id='review' open><summary>شواهد و گام‌های بعدی <span class='count'>3</span></summary>
+<p>پیش از اقدام، اصل رکوردها و بازهٔ گردآوری را بررسی کنید.</p>
+<div class='scroll' tabindex='0'><table><thead><tr>
+<th scope='col'>اولویت</th>
+<th scope='col'>عنوان</th>
+<th scope='col'>شواهد</th>
+<th scope='col'>گام بعدی</th>
+<th scope='col'>کد</th>
+</tr></thead><tbody>
+<tr>
+<td dir='auto'><span class='tag warn'>نیازمند بررسی (Review)</span></td>
+<td dir='auto'>بررسی کمبود شواهد</td>
+<td class='wide' dir='auto'>در Coverage.csv تعداد 1 بررسی ناقص ثبت شده است.</td>
+<td class='wide' dir='auto'>پیش از استناد به شمارش‌ها، منابع ناقص را بررسی کنید. اگر دوباره داده می‌گیرید، پروندهٔ فعلی را نگه دارید.</td>
+<td dir='auto'>EVIDENCE_GAP</td>
+</tr>
+<tr>
+<td dir='auto'><span class='tag '>اطلاع (Info)</span></td>
+<td dir='auto'>تحلیل ورودهای ناموفق</td>
+<td class='wide' dir='auto'>70 رخداد منتخب با شناسهٔ 4625 در کانال Security ثبت شده است.</td>
+<td class='wide' dir='auto'>حساب، وضعیت، نوع ورود و مبدأ را با ترافیک عادی و ورودهای موفق پس از آن مقایسه کنید.</td>
+<td dir='auto'>FAILED_LOGONS</td>
+</tr>
+<tr>
+<td dir='auto'><span class='tag '>اطلاع (Info)</span></td>
+<td dir='auto'>بررسی علت نبود داده</td>
+<td class='wide' dir='auto'>1 منبع بررسی نشده و 1 منبع خالی است.</td>
+<td class='wide' dir='auto'>نقش سرور، مدت نگهداری لاگ‌ها و تنظیمات ممیزی را پیش از تفسیر نبود شواهد بررسی کنید.</td>
+<td dir='auto'>LIMITED_SOURCES</td>
+</tr>
+</tbody></table></div></details>
+<details class='panel' id='observations' open><summary>یادداشت‌های گردآوری <span class='count'>1</span></summary>
+<div class='scroll' tabindex='0'><table><thead><tr>
+<th scope='col'>مشاهده</th>
+</tr></thead><tbody>
+<tr>
+<td dir='auto'>Synthetic example only. No live server was accessed. All counts and identities are simulated.</td>
+</tr>
+</tbody></table></div></details>
+<details class='panel' id='audit' open><summary>پاک شدن لاگ و تغییرات حساب‌ها <span class='count'>2</span></summary>
+<p>عامل، هویت ثبت‌شده در رخداد است. پیش از انتساب به یک شخص، شناسه و نشست را تطبیق دهید. فهرست کامل رکوردهای استخراج‌شده در فایل‌های Audit-Security.csv و Audit-System.csv است.</p>
+<div class='scroll' tabindex='0'><table><thead><tr>
+<th scope='col'>زمان UTC</th>
+<th scope='col'>میزبان</th>
+<th scope='col'>شناسهٔ رخداد</th>
+<th scope='col'>عملیات</th>
+<th scope='col'>نتیجهٔ ممیزی</th>
+<th scope='col'>حساب عامل</th>
+<th scope='col'>دامنهٔ عامل</th>
+<th scope='col'>شناسهٔ امنیتی عامل</th>
+<th scope='col'>شناسهٔ ورود</th>
+<th scope='col'>مقصد</th>
+<th scope='col'>دامنهٔ هدف</th>
+<th scope='col'>شناسهٔ امنیتی هدف</th>
+<th scope='col'>شناسهٔ امنیتی عضو</th>
+<th scope='col'>نام پیشین</th>
+<th scope='col'>نام جدید</th>
+<th scope='col'>کانال</th>
+<th scope='col'>شناسهٔ رکورد</th>
+<th scope='col'>ارائه‌دهنده</th>
+</tr></thead><tbody>
+<tr>
+<td dir='auto'>2026-12-14T09:10:00.0000000Z</td>
+<td dir='auto'>EXAMPLE-SRV01</td>
+<td dir='auto'>4720</td>
+<td dir='auto'>User created</td>
+<td dir='auto'>Audit success</td>
+<td dir='auto'>ops-demo</td>
+<td dir='auto'>EXAMPLE</td>
+<td dir='auto'></td>
+<td dir='auto'>0x123</td>
+<td dir='auto'>temporary-demo</td>
+<td dir='auto'>EXAMPLE</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'>Security</td>
+<td dir='auto'>1744</td>
+<td dir='auto'></td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-14T09:21:00.0000000Z</td>
+<td dir='auto'>EXAMPLE-SRV01</td>
+<td dir='auto'>4726</td>
+<td dir='auto'>User deleted</td>
+<td dir='auto'>Audit success</td>
+<td dir='auto'>ops-demo</td>
+<td dir='auto'>EXAMPLE</td>
+<td dir='auto'></td>
+<td dir='auto'>0x123</td>
+<td dir='auto'>temporary-demo</td>
+<td dir='auto'>EXAMPLE</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'>Security</td>
+<td dir='auto'>1745</td>
+<td dir='auto'></td>
+</tr>
+</tbody></table></div></details>
+<details class='panel' id='archive'><summary>فایل‌های آرشیو و پوشش زمانی <span class='count'>3</span></summary>
+<p>زمان‌ها به وقت UTC است. گستره از اولین و آخرین رکورد قابل مشاهده در منبع به دست می‌آید. آغاز فیلتر ذخیره، تاریخ اولین رکورد نیست. فهرست ZIP را با Archive.json تطبیق دهید. زمان نامشخص را صفر فرض نکنید.</p>
+<div class='scroll' tabindex='0'><table><thead><tr>
+<th scope='col'>میزبان</th>
+<th scope='col'>کانال</th>
+<th scope='col'>وضعیت</th>
+<th scope='col'>رکوردها</th>
+<th scope='col'>گسترهٔ موجود (ساعت)</th>
+<th scope='col'>قدیمی‌ترین رکورد موجود (UTC)</th>
+<th scope='col'>تازه‌ترین رکورد موجود (UTC)</th>
+<th scope='col'>آغاز درخواستی (UTC)</th>
+<th scope='col'>پایان درخواستی (UTC)</th>
+<th scope='col'>شروع فیلتر ذخیره (UTC)</th>
+<th scope='col'>اولین رکورد ذخیره‌شده (UTC)</th>
+<th scope='col'>آخرین رکورد ذخیره‌شده (UTC)</th>
+<th scope='col'>قالب</th>
+<th scope='col'>فایل</th>
+<th scope='col'>حجم فشرده (بایت)</th>
+<th scope='col'>حجم اصلی (بایت)</th>
+<th scope='col'>جزئیات</th>
+<th scope='col'>SHA256</th>
+<th scope='col'>هش فایل اصلی</th>
+</tr></thead><tbody>
+<tr>
+<td dir='auto'>EXAMPLE-SRV01</td>
+<td dir='auto'>Security</td>
+<td dir='auto'><span class='tag good'>موفق (OK)</span></td>
+<td dir='auto'>749</td>
+<td dir='auto'>360</td>
+<td dir='auto'>2026-11-29T23:59:00Z</td>
+<td dir='auto'>2026-12-14T23:59:00Z</td>
+<td dir='auto'>2026-12-01T00:00:00.0000000Z</td>
+<td dir='auto'>2026-12-15T00:00:00.0000000Z</td>
+<td dir='auto'>2026-12-01T00:00:00.0000000Z</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'>EVTX</td>
+<td dir='auto'></td>
+<td dir='auto'>295000</td>
+<td dir='auto'></td>
+<td class='wide' dir='auto'>Simulated archive.</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+</tr>
+<tr>
+<td dir='auto'>EXAMPLE-SRV01</td>
+<td dir='auto'>System</td>
+<td dir='auto'><span class='tag good'>موفق (OK)</span></td>
+<td dir='auto'>23</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'>2026-12-01T00:00:00.0000000Z</td>
+<td dir='auto'>2026-12-15T00:00:00.0000000Z</td>
+<td dir='auto'>2026-12-01T00:00:00.0000000Z</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'>EVTX</td>
+<td dir='auto'></td>
+<td dir='auto'>20000</td>
+<td dir='auto'></td>
+<td class='wide' dir='auto'>Simulated archive.</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+</tr>
+<tr>
+<td dir='auto'>EXAMPLE-SRV01</td>
+<td dir='auto'>Application</td>
+<td dir='auto'><span class='tag bad'>خطا (ERROR)</span></td>
+<td dir='auto'>0</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'>2026-12-01T00:00:00.0000000Z</td>
+<td dir='auto'>2026-12-15T00:00:00.0000000Z</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'>EVTX</td>
+<td dir='auto'></td>
+<td dir='auto'>0</td>
+<td dir='auto'></td>
+<td class='wide' dir='auto'>Simulated access error.</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+</tr>
+</tbody></table></div></details>
+<details class='panel' id='image-scan'><summary>بررسی آفلاین فایل‌های پردازش <span class='count'>1</span></summary>
+<p>در فایل Images/ProcessImages.csv شناسهٔ پردازش، مسیر و هش ثبت شده است. ماژول مشترک ممکن است به چند پردازش مربوط باشد. اسکن فایل وضعیت حافظه را اثبات نمی‌کند. جدول خالی یعنی اجرای تکمیل‌شده‌ای گزارش نشده است.</p>
+<div class='scroll' tabindex='0'><table><thead><tr>
+<th scope='col'>سطح بررسی</th>
+<th scope='col'>وضعیت</th>
+<th scope='col'>فایل‌های یکتا</th>
+<th scope='col'>پیوندها به پردازش</th>
+<th scope='col'>پیوندهای دارای تشخیص</th>
+<th scope='col'>تأییدنشده</th>
+<th scope='col'>اسکنر</th>
+<th scope='col'>آماده‌سازی (UTC)</th>
+<th scope='col'>نسخهٔ قدیمی</th>
+<th scope='col'>کد خروج</th>
+<th scope='col'>جزئیات</th>
+</tr></thead><tbody>
+<tr>
+<td dir='auto'>Quick</td>
+<td dir='auto'><span class='tag warn'>ناقص (PARTIAL)</span></td>
+<td dir='auto'>72</td>
+<td dir='auto'>99</td>
+<td dir='auto'>0</td>
+<td dir='auto'>3</td>
+<td dir='auto'>ClamAV (simulated)</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'>0</td>
+<td class='wide' dir='auto'>Three associations lack readable files.</td>
+</tr>
+</tbody></table></div></details>
+<details class='panel' id='daily'><summary>فعالیت روزانه <span class='count'>14</span></summary>
+<p>مجموع منتخب شامل تمام رکوردهای خوانده‌شده است. ورود تعاملی از راه دور زیرمجموعهٔ ورودهای موفق است. دسته‌ها ممکن است هم‌پوشانی داشته باشند. صفر فقط به داده‌های گردآوری‌شده مربوط می‌شود.</p>
+<div class='scroll' tabindex='0'><table><thead><tr>
+<th scope='col'>تاریخ به وقت UTC</th>
+<th scope='col'>منتخب</th>
+<th scope='col'>ورود موفق</th>
+<th scope='col'>ورود ناموفق</th>
+<th scope='col'>ورود تعاملی از راه دور</th>
+<th scope='col'>احراز هویت RDP</th>
+<th scope='col'>اتصال مجدد</th>
+<th scope='col'>پاک‌سازی گزارش</th>
+<th scope='col'>رخداد سرویس</th>
+</tr></thead><tbody>
+<tr>
+<td dir='auto'>2026-12-01</td>
+<td dir='auto'>38</td>
+<td dir='auto'>37</td>
+<td dir='auto'>1</td>
+<td dir='auto'>37</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-02</td>
+<td dir='auto'>51</td>
+<td dir='auto'>49</td>
+<td dir='auto'>2</td>
+<td dir='auto'>49</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-03</td>
+<td dir='auto'>43</td>
+<td dir='auto'>39</td>
+<td dir='auto'>4</td>
+<td dir='auto'>39</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-04</td>
+<td dir='auto'>76</td>
+<td dir='auto'>65</td>
+<td dir='auto'>11</td>
+<td dir='auto'>65</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-05</td>
+<td dir='auto'>45</td>
+<td dir='auto'>44</td>
+<td dir='auto'>1</td>
+<td dir='auto'>44</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-06</td>
+<td dir='auto'>34</td>
+<td dir='auto'>33</td>
+<td dir='auto'>1</td>
+<td dir='auto'>33</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-07</td>
+<td dir='auto'>32</td>
+<td dir='auto'>31</td>
+<td dir='auto'>1</td>
+<td dir='auto'>31</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-08</td>
+<td dir='auto'>50</td>
+<td dir='auto'>47</td>
+<td dir='auto'>3</td>
+<td dir='auto'>47</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-09</td>
+<td dir='auto'>59</td>
+<td dir='auto'>53</td>
+<td dir='auto'>6</td>
+<td dir='auto'>53</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-10</td>
+<td dir='auto'>46</td>
+<td dir='auto'>44</td>
+<td dir='auto'>2</td>
+<td dir='auto'>44</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-11</td>
+<td dir='auto'>57</td>
+<td dir='auto'>56</td>
+<td dir='auto'>1</td>
+<td dir='auto'>56</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-12</td>
+<td dir='auto'>92</td>
+<td dir='auto'>64</td>
+<td dir='auto'>28</td>
+<td dir='auto'>64</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-13</td>
+<td dir='auto'>71</td>
+<td dir='auto'>66</td>
+<td dir='auto'>5</td>
+<td dir='auto'>66</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-14</td>
+<td dir='auto'>55</td>
+<td dir='auto'>49</td>
+<td dir='auto'>4</td>
+<td dir='auto'>49</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+<td dir='auto'>0</td>
+</tr>
+</tbody></table></div></details>
+<details class='panel' id='counts' open><summary>شمار رکوردهای منتخب به تفکیک رخداد <span class='count'>4</span></summary>
+<p>لاگ‌های صادرشده در 07_Events و ردیف‌های منتخب در 08_Timeline ذخیره شده‌اند.</p>
+<div class='scroll' tabindex='0'><table><thead><tr>
+<th scope='col'>رخداد</th>
+<th scope='col'>تعداد</th>
+</tr></thead><tbody>
+<tr>
+<td class='wide' dir='auto'>Security / 4624 / Logon success</td>
+<td dir='auto'>677</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>Security / 4625 / Logon failed</td>
+<td dir='auto'>70</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>Security / 4720 / User created</td>
+<td dir='auto'>1</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>Security / 4726 / User deleted</td>
+<td dir='auto'>1</td>
+</tr>
+</tbody></table></div></details>
+<details class='panel' id='latest'><summary>تازه‌ترین رکوردهای هر کانال <span class='count'>8</span></summary>
+<p>حداکثر هشت ردیف منتخب از هر کانال. رکوردها را با میزبان، زمان UTC، کانال و شناسهٔ رکورد تطبیق دهید.</p>
+<div class='scroll' tabindex='0'><table><thead><tr>
+<th scope='col'>زمان UTC</th>
+<th scope='col'>کانال</th>
+<th scope='col'>شناسهٔ رکورد</th>
+<th scope='col'>شناسهٔ رخداد</th>
+<th scope='col'>عملیات</th>
+<th scope='col'>موضوع</th>
+<th scope='col'>مقصد</th>
+<th scope='col'>نشانی مبدأ</th>
+<th scope='col'>نوع ورود</th>
+<th scope='col'>دامنه</th>
+<th scope='col'>شناسهٔ ورود</th>
+<th scope='col'>نام نشست</th>
+</tr></thead><tbody>
+<tr>
+<td dir='auto'>2026-12-14T09:54:00.0000000Z</td>
+<td dir='auto'>Security</td>
+<td dir='auto'>1748</td>
+<td dir='auto'>4624</td>
+<td dir='auto'>Logon success</td>
+<td dir='auto'></td>
+<td dir='auto'>alex</td>
+<td dir='auto'>192.0.2.17</td>
+<td dir='auto'>10</td>
+<td dir='auto'>EXAMPLE</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-14T09:43:00.0000000Z</td>
+<td dir='auto'>Security</td>
+<td dir='auto'>1747</td>
+<td dir='auto'>4624</td>
+<td dir='auto'>Logon success</td>
+<td dir='auto'></td>
+<td dir='auto'>alex</td>
+<td dir='auto'>192.0.2.17</td>
+<td dir='auto'>10</td>
+<td dir='auto'>EXAMPLE</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-14T09:32:00.0000000Z</td>
+<td dir='auto'>Security</td>
+<td dir='auto'>1746</td>
+<td dir='auto'>4624</td>
+<td dir='auto'>Logon success</td>
+<td dir='auto'></td>
+<td dir='auto'>alex</td>
+<td dir='auto'>192.0.2.17</td>
+<td dir='auto'>10</td>
+<td dir='auto'>EXAMPLE</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-14T09:21:00.0000000Z</td>
+<td dir='auto'>Security</td>
+<td dir='auto'>1745</td>
+<td dir='auto'>4726</td>
+<td dir='auto'>User deleted</td>
+<td dir='auto'>ops-demo</td>
+<td dir='auto'>temporary-demo</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'>EXAMPLE</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-14T09:10:00.0000000Z</td>
+<td dir='auto'>Security</td>
+<td dir='auto'>1744</td>
+<td dir='auto'>4720</td>
+<td dir='auto'>User created</td>
+<td dir='auto'>ops-demo</td>
+<td dir='auto'>temporary-demo</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+<td dir='auto'>EXAMPLE</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-14T08:59:00.0000000Z</td>
+<td dir='auto'>Security</td>
+<td dir='auto'>1743</td>
+<td dir='auto'>4624</td>
+<td dir='auto'>Logon success</td>
+<td dir='auto'></td>
+<td dir='auto'>alex</td>
+<td dir='auto'>192.0.2.17</td>
+<td dir='auto'>10</td>
+<td dir='auto'>EXAMPLE</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-14T08:48:00.0000000Z</td>
+<td dir='auto'>Security</td>
+<td dir='auto'>1742</td>
+<td dir='auto'>4624</td>
+<td dir='auto'>Logon success</td>
+<td dir='auto'></td>
+<td dir='auto'>alex</td>
+<td dir='auto'>192.0.2.17</td>
+<td dir='auto'>10</td>
+<td dir='auto'>EXAMPLE</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+</tr>
+<tr>
+<td dir='auto'>2026-12-14T08:37:00.0000000Z</td>
+<td dir='auto'>Security</td>
+<td dir='auto'>1741</td>
+<td dir='auto'>4624</td>
+<td dir='auto'>Logon success</td>
+<td dir='auto'></td>
+<td dir='auto'>alex</td>
+<td dir='auto'>192.0.2.17</td>
+<td dir='auto'>10</td>
+<td dir='auto'>EXAMPLE</td>
+<td dir='auto'></td>
+<td dir='auto'></td>
+</tr>
+</tbody></table></div></details>
+<details class='panel' id='scans'><summary>اجراهای اسکنر <span class='count'>0</span></summary>
+<p>موتور درخواستی Auto است. در حالت Evidence اسکن عمومی انجام نمی‌شود. نتیجهٔ پردازش‌ها جداست. هر دو لاگ را در 09_Scan بخوانید.</p>
+<p>مشاهده‌ای برای این اجرا در دسترس نیست.</p></details>
+<details class='panel' id='leads'><summary>موارد نیازمند پیگیری <span class='count'>0</span></summary>
+<p>غیرمعمول بودن مسیر به‌تنهایی نشانهٔ قطعی فعالیت مخرب نیست.</p>
+<p>مشاهده‌ای برای این اجرا در دسترس نیست.</p></details>
+<details class='panel' id='roles'><summary>نقش‌ها و نشانه‌های سرویس‌ها <span class='count'>1</span></summary>
+<p>تعداد قابلیت‌ها 0، سرویس‌ها 0، نرم‌افزارها 0 و اصلاحیه‌های QFE برابر 0 است. پوشش هر منبع را جداگانه بررسی کنید.</p>
+<div class='scroll' tabindex='0'><table><thead><tr>
+<th scope='col'>نقش</th>
+<th scope='col'>شواهد</th>
+</tr></thead><tbody>
+<tr>
+<td dir='auto'>File server</td>
+<td class='wide' dir='auto'>Simulated role</td>
+</tr>
+</tbody></table></div></details>
+<details class='panel' id='coverage' open><summary>پوشش گردآوری <span class='count'>14</span></summary>
+<p>تعداد ردیف‌ها برای EVTX به رکوردهای آرشیوشده، برای اسکن به هدف‌ها و برای خط زمانی به رکوردهای منتخب اشاره دارد. فایل‌ها را با هش مستقلی که از فهرست ثبت کرده‌اید تطبیق دهید.</p>
+<div class='scroll' tabindex='0'><table><thead><tr>
+<th scope='col'>منبع</th>
+<th scope='col'>وضعیت</th>
+<th scope='col'>ردیف‌ها</th>
+<th scope='col'>جزئیات</th>
+</tr></thead><tbody>
+<tr>
+<td class='wide' dir='auto'>01_System/Context</td>
+<td dir='auto'><span class='tag good'>موفق (OK)</span></td>
+<td dir='auto'>1</td>
+<td class='wide' dir='auto'>Synthetic observation</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>01_System/OS</td>
+<td dir='auto'><span class='tag good'>موفق (OK)</span></td>
+<td dir='auto'>1</td>
+<td class='wide' dir='auto'>Synthetic observation</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>01_System/Hardware</td>
+<td dir='auto'><span class='tag good'>موفق (OK)</span></td>
+<td dir='auto'>1</td>
+<td class='wide' dir='auto'>Synthetic observation</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>02_Volatile/Processes</td>
+<td dir='auto'><span class='tag good'>موفق (OK)</span></td>
+<td dir='auto'>1</td>
+<td class='wide' dir='auto'>Synthetic observation</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>03_Identity/Profiles</td>
+<td dir='auto'><span class='tag good'>موفق (OK)</span></td>
+<td dir='auto'>1</td>
+<td class='wide' dir='auto'>Synthetic observation</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>04_Security/Firewall</td>
+<td dir='auto'><span class='tag good'>موفق (OK)</span></td>
+<td dir='auto'>1</td>
+<td class='wide' dir='auto'>Synthetic observation</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>05_Software/Services</td>
+<td dir='auto'><span class='tag good'>موفق (OK)</span></td>
+<td dir='auto'>1</td>
+<td class='wide' dir='auto'>Synthetic observation</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>06_Roles/Signals</td>
+<td dir='auto'><span class='tag good'>موفق (OK)</span></td>
+<td dir='auto'>1</td>
+<td class='wide' dir='auto'>Synthetic observation</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>07_Events/Security</td>
+<td dir='auto'><span class='tag good'>موفق (OK)</span></td>
+<td dir='auto'>749</td>
+<td class='wide' dir='auto'>Synthetic observation</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>07_Events/System</td>
+<td dir='auto'><span class='tag good'>موفق (OK)</span></td>
+<td dir='auto'>23</td>
+<td class='wide' dir='auto'>Synthetic observation</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>08_Timeline/Security</td>
+<td dir='auto'><span class='tag good'>موفق (OK)</span></td>
+<td dir='auto'>749</td>
+<td class='wide' dir='auto'>Selected records</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>07_Events/Application</td>
+<td dir='auto'><span class='tag bad'>خطا (ERROR)</span></td>
+<td dir='auto'>0</td>
+<td class='wide' dir='auto'>Simulated read error</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>04_Security/TPM</td>
+<td dir='auto'><span class='tag unknown'>بررسی‌نشده (SKIP)</span></td>
+<td dir='auto'>0</td>
+<td class='wide' dir='auto'>Simulated skip</td>
+</tr>
+<tr>
+<td class='wide' dir='auto'>04_Security/Detections</td>
+<td dir='auto'><span class='tag unknown'>خالی (EMPTY)</span></td>
+<td dir='auto'>0</td>
+<td class='wide' dir='auto'>No objects in sample</td>
+</tr>
+</tbody></table></div></details>
+</section><footer class='subtle'><strong>Kavosh Server Triage</strong><span>صحت فایل‌ها را مستقل بررسی کنید &middot; Manifest.csv &middot; Verify.ps1</span></footer></main>
+<script>(function () {
+    'use strict';
+    var fa = document.documentElement.lang === 'fa';
+    function normalize(value) {
+        return value.toLowerCase().replace(/[۰-۹٠-٩]/g,function (n) {
+            var code = n.charCodeAt(0);
+            return String(code - (code > 1775 ? 1776 : 1632));
+        }).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g,'');
+    }
+    function get(id) { return document.getElementById(id); }
+    function list(q, root) { return Array.prototype.slice.call((root || document).querySelectorAll(q)); }
+    var panels = list('details.panel'), box = get('search'), level = get('level'), timer;
+    function openAll(value) { panels.forEach(function (p) { p.open = value; }); }
+    function refresh() {
+        var words = normalize(box.value).split(/\s+/).filter(Boolean);
+        var active = words.length || level.value, total = 0;
+        panels.forEach(function (panel) {
+            var n = 0, label = panel.querySelector('summary').firstChild.textContent.toLowerCase();
+            list('tbody tr,.row',panel).forEach(function (row) {
+                var inLevel = !level.value || !!row.querySelector('.' + level.value);
+                var value = label + ' ' + (row.cells ? list('td',row).map(function(c){return c.textContent;}).join(' ') : row.textContent).toLowerCase();
+                if (fa) { value = normalize(value); }
+                row.hidden = !inLevel || !words.every(function (s) { return value.indexOf(s) !== -1; });
+                if (!row.hidden) { n += 1; }
+            });
+            panel.hidden = !!active && n === 0;
+            panel.querySelector('.count').textContent = n;
+            if (active && n) { panel.open = true; }
+            total += n;
+        });
+        list('main section[data-group]').forEach(function (g) {
+            g.hidden = !!active && !list('details',g).some(function (p) { return !p.hidden; });
+        });
+        get('n').textContent = active ? total + (fa ? ' ردیف مطابق' : ' matching rows') : (fa ? 'همهٔ مشاهدات' : 'All observations');
+    }
+    get('clear').onclick = function () { box.value = ''; level.value = ''; refresh(); };
+    get('open').onclick = function () { openAll(true); };
+    get('close').onclick = function () { openAll(false); };
+    get('print').onclick = function () { window.print(); };
+    box.oninput = function () { clearTimeout(timer); timer = setTimeout(refresh,120); };
+    level.onchange = refresh;
+    list('thead th').forEach(function (cell) {
+        function sort() {
+            var body = cell.parentNode.parentNode.parentNode.tBodies[0];
+            var order = cell.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
+            var col = cell.cellIndex;
+            list('th',cell.parentNode).forEach(function (h) { h.removeAttribute('aria-sort'); });
+            cell.setAttribute('aria-sort',order === 1 ? 'ascending' : 'descending');
+            list('tr',body).sort(function (a,b) {
+                var x = a.cells[col].textContent, y = b.cells[col].textContent;
+                return order * (x && y && isFinite(x) && isFinite(y) ? Number(x)-Number(y) : x.localeCompare(y));
+            }).forEach(function (r) { body.appendChild(r); });
+        }
+        cell.tabIndex = 0;
+        cell.title = fa ? 'مرتب‌سازی این ستون' : 'Sort this column';
+        cell.onclick = sort;
+        cell.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sort(); } };
+    });
+    var snapshot;
+    window.onbeforeprint = function () {
+        snapshot = { text: box.value, level: level.value, open: panels.map(function (p) { return p.open; }) };
+        get('clear').onclick(); openAll(true);
+    };
+    window.onafterprint = function () {
+        if (!snapshot) { return; }
+        box.value = snapshot.text; level.value = snapshot.level; refresh();
+        panels.forEach(function (p,i) { p.open = snapshot.open[i]; });
+    };
+    function go() {
+        var el = get(location.hash.slice(1));
+        if (el) {
+            if (el.hidden || (el.closest && el.closest('section') && el.closest('section').hidden)) { get('clear').onclick(); }
+            if (el.tagName === 'DETAILS') { el.open = true; }
+            el.scrollIntoView();
+        }
+    }
+    window.onhashchange = go;
+    list('nav a,.stat').forEach(function(link){
+        link.addEventListener('click',function(){
+            var to = get(link.hash.slice(1));
+            if (to && to.hidden) { get('clear').onclick(); }
+            if (to && to.tagName === 'DETAILS') { to.open = true; }
+        });
+    });
+    function updateTab(){
+        var current = location.hash || '#overview';
+        list('nav a').forEach(function(a){ a.classList.toggle('active',a.hash === current); });
+    }
+    window.addEventListener('hashchange',updateTab);
+    updateTab();
+    if (location.hash) { go(); }
+}());
+</script></body></html>

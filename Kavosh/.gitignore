@@ -3,6 +3,7 @@
 dist/
 Results/
 reports/
+Optional/
 Offline/
 Offline.previous-*/
 .kirp-*/
@@ -28,4 +29,15 @@ gpresult*.xml
 gpresult*.html
 findings.json
 GPO-Report.html
+GPO-Report.fa.html
+Report.fa.html
+Report.html
+LogArchive/
+Images/
+Archive.json
+Archive.csv
+Archive.sha256
+Audit-*.csv
+*.jsonl
+*.partial
 Kara-Logo-v4.svg
