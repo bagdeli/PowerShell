@@ -1,21 +1,66 @@
-#requires -Version 3.0
-# Prepared by Kavosh Etela'at Radin Parsian | KIRP 2.2.0
+﻿#requires -Version 3.0
+# Prepared by Kavosh Etela'at Radin Parsian | KIRP 2.2.1
 [CmdletBinding()]
 param([Alias('Profile')][ValidateSet('Quick','Deep')][string]$CollectionProfile='Deep',
     [ValidateRange(16,32768)][int]$LogBudgetMB=512,
     [ValidatePattern('^[^"\r\n]*$')][string]$ChannelHours='',
     [ValidateSet('Off','Quick','Deep')][string]$ImageScan='Off',
-    [switch]$Interactive,
+    [switch]$Interactive,[switch]$CheckPlatform,
     [ValidateRange(1,3650)][int]$Days=30,[ValidateSet('Evidence','Quick','Deep')][string]$Mode='Evidence',[ValidateSet('Auto','Defender','ClamAV','Both')][string]$Engine='Auto',[ValidatePattern('^[0-9a-fA-F]{64}$')][string]$OfflineHash,[switch]$Elevated)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $base=$PSScriptRoot
 $me=$MyInvocation.MyCommand.Path
-. "$base\LogArchive.ps1"
-. "$base\ImageAudit.ps1"
+$log=$null
+# Run before loading the collection modules, opening UAC or creating a case.
+function Get-TriagePlatformStatus($OperatingSystem) {
+ if($OperatingSystem.ProductType -eq 1){return 'Client'}
+ if($OperatingSystem.ProductType -notin 2,3){return 'Unknown'}
+ $version=$OperatingSystem.Version -as [version]
+ if(!$version){return 'Unknown'}
+ if($version -lt [version]'6.2'){return 'OldServer'}
+ return 'Supported'
+}
 if($CollectionProfile -eq 'Quick' -and !$PSBoundParameters.ContainsKey('Days')){$Days=1}
 try {
- if($env:OS -ne 'Windows_NT' -or ![Environment]::Is64BitProcess){throw 'Use Run.cmd on 64-bit Windows Server.'}
+ if($env:OS -ne 'Windows_NT' -or ![Environment]::Is64BitOperatingSystem){
+  Write-Host '[KIRP 4] This collector requires 64-bit Windows Server 2012 or later. No collection started.' -ForegroundColor Yellow
+  Write-Host 'این ابزار به ویندوز سرور ۶۴ بیتی نسخهٔ ۲۰۱۲ یا جدیدتر نیاز دارد. گردآوری شروع نشد.'
+  exit 4
+ }
+ try{$os=Get-CimInstance -ClassName Win32_OperatingSystem -OperationTimeoutSec 15 -ErrorAction Stop}
+ catch{
+  Write-Host '[KIRP 1] Windows edition could not be determined. Check local CIM/WMI access. No collection started.' -ForegroundColor Red
+  Write-Host 'تشخیص نوع ویندوز ممکن نشد. دسترسی به سرویس WMI را بررسی کنید. گردآوری شروع نشد.'
+  Write-Host $_.Exception.Message
+  exit 1
+ }
+ $platform=Get-TriagePlatformStatus $os
+ Write-Host "Kavosh Server Triage | $($os.Caption) | $($os.Version)"
+ if($platform -eq 'Unknown'){
+  Write-Host '[KIRP 1] Windows returned incomplete or unknown platform information. No collection started.' -ForegroundColor Red
+  Write-Host 'اطلاعات نوع یا نسخهٔ ویندوز کافی نیست. گردآوری شروع نشد.'
+  exit 1
+ }
+ if($platform -ne 'Supported'){
+  if($platform -eq 'Client'){
+   Write-Host '[KIRP 4] Windows client detected. This version only collects on Windows Server 2012 or later (64-bit).' -ForegroundColor Yellow
+   Write-Host 'این رایانه ویندوز کلاینت دارد. گردآوری فقط روی ویندوز سرور ۶۴ بیتی نسخهٔ ۲۰۱۲ یا جدیدتر پشتیبانی می‌شود.'
+  }else{
+   Write-Host '[KIRP 4] This Windows Server version is too old. Use 64-bit Windows Server 2012 or later.' -ForegroundColor Yellow
+   Write-Host 'نسخهٔ ویندوز سرور قدیمی است. این ابزار به ویندوز سرور ۶۴ بیتی نسخهٔ ۲۰۱۲ یا جدیدتر نیاز دارد.'
+  }
+  Write-Host 'Run the tool on the target server. Administrator rights cannot change OS compatibility.'
+  Write-Host 'No data collected. No report created.'
+  Write-Host 'ابزار را روی سرور مقصد اجرا کنید. دسترسی مدیر این محدودیت را رفع نمی‌کند. داده‌ای جمع‌آوری و گزارشی ساخته نشد.'
+  exit 4
+ }
+ if(![Environment]::Is64BitProcess){throw 'Start Run.cmd to use 64-bit Windows PowerShell on this server.'}
+ if($CheckPlatform){
+  Write-Host '[KIRP 0] OS and process architecture supported. Platform check only. No collection started.' -ForegroundColor Green
+  Write-Host 'نوع ویندوز و معماری اجرا پشتیبانی می‌شوند. فقط سازگاری بررسی شد و گردآوری شروع نشد.'
+  exit 0
+ }
  if($base -notmatch '^[A-Za-z]:\\' -or (New-Object IO.DriveInfo ($base.Substring(0,1))).DriveType -ne 'Fixed'){throw 'Extract the package to a local fixed drive.'}
  $principal=New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())
  if(!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){
@@ -35,8 +80,8 @@ try {
  foreach($asset in 'report.css','report.js','Kavosh.svg','ReportLanguage.ps1','fa.json'){
   if(!(Test-Path -LiteralPath "$base\assets\$asset" -PathType Leaf)){throw "Missing report asset: $asset"}
  }
- $os=Get-CimInstance Win32_OperatingSystem
- if($os.ProductType -eq 1 -or [version]$os.Version -lt [version]'6.2'){throw 'Requires Windows Server 2012 or newer.'}
+ . "$base\LogArchive.ps1"
+ . "$base\ImageAudit.ps1"
  if($Interactive){
   $plan=Read-CollectionPlan $Days $LogBudgetMB 3650 -ServerTool
   if(!$plan){Write-Host 'Cancelled.';exit 0}
@@ -46,7 +91,7 @@ try {
  }
  [void](Get-LogSelections $ChannelHours ([datetime]::UtcNow))
  $archive=$null;$imageResult=$null
- $toolVersion='2.2.0'
+ $toolVersion='2.2.1'
  $machine=$env:COMPUTERNAME
  $started=[DateTime]::UtcNow
  $since=$started.AddDays(-$Days)

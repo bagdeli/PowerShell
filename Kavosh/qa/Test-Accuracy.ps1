@@ -42,6 +42,41 @@ function Test-CollectorLayout {
     }
     Test-Observation K02 ('unknown' -notin $versions -and @($versions | Sort-Object -Unique).Count -eq 1) 'Collector, README, case form and HTML identify the same version' ($versions -join ' / ')
 }
+function Test-CollectorPlatform {
+    # A standalone copy cannot load the collector modules. Use synthetic CIM replies only.
+    $probe=Join-Path $work 'Collect.ps1'
+    Copy-Item -LiteralPath (Join-Path $kirp 'Collect.ps1') -Destination $probe
+    function Get-CimInstance {
+        [CmdletBinding()]
+        param([string]$ClassName,[int]$OperationTimeoutSec)
+        if($ClassName -ne 'Win32_OperatingSystem'){throw 'Unexpected inventory request.'}
+        if($sample[1] -eq -1){throw 'Synthetic CIM access error.'}
+        [pscustomobject]@{Caption=$sample[0];ProductType=$sample[1];Version=$sample[2]}
+    }
+    function Start-Process {throw 'No elevation is allowed during a platform check.'}
+    $profiles=@(
+        @('Windows 11 Enterprise',1,'10.0.26300',4,'Windows client detected'),
+        @('Windows 10 Pro',1,'10.0.19045',4,'Windows client detected'),
+        @('Windows Server 2012',3,'6.2.9200',0,'Platform check only'),
+        @('Domain controller',2,'10.0.20348',0,'Platform check only'),
+        @('Member server',3,'10.0.26300',0,'Platform check only'),
+        @('Old server',3,'6.1.7601',4,'version is too old'),
+        @('Unknown type',0,'10.0',1,'incomplete or unknown'),
+        @('Unknown version',3,'not-a-version',1,'incomplete or unknown'),
+        @('Read error',-1,'',1,'CIM/WMI access')
+    )
+    $n=0
+    foreach($sample in $profiles){
+        $n++
+        $lines=& $probe -CheckPlatform 6>&1
+        $code=$LASTEXITCODE
+        $output=$lines -join ' '
+        $ok=$code -eq $sample[3] -and $output.Contains($sample[4]) -and $output.Contains("[KIRP $code]") -and
+            $output -notmatch 'Approve the Windows UAC|Collection stopped' -and !(Test-Path -LiteralPath (Join-Path $work 'Results'))
+        if($sample[1] -eq 1){$ok=$ok -and $output.Contains($sample[0]) -and $output.Contains('No report created') -and $output -match '[\u0600-\u06FF]'}
+        Test-Observation "OS$n" $ok "$($sample[0]) platform message and exit code" "Expected $($sample[3]), observed $code"
+    }
+}
 function Test-EventMapping {
     # Import only the two literal lookup tables and the decoder. Never source the provider loop.
     $tree = Read-CodeTree "$kirp\Modules\Events.ps1"
@@ -184,6 +219,7 @@ $work = Join-Path $parentDir $leafName
 [void](New-Item -Path $work -ItemType Directory -ErrorAction Stop)
 try {
     Test-CollectorLayout
+    Test-CollectorPlatform
     Test-EventMapping
     Test-CaseVerification
     Test-DoctorReports

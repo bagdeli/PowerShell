@@ -1,4 +1,4 @@
-﻿# Kavosh Server Triage | KIRP 2.2.0
+﻿# Kavosh Server Triage | KIRP 2.2.1
 function EncodeHtml($value){[Net.WebUtility]::HtmlEncode([string]$value)}
 
 function Grid($Id,$Title,$Items,$Columns,$Hint,[switch]$Open){

@@ -1,7 +1,17 @@
-# Kavosh Server Triage | KIRP 2.2.0
+# Kavosh Server Triage | KIRP 2.2.1
 Kavosh Etela'at Radin Parsian • Treat collected evidence as confidential.
 
 برای ثبت شواهد سرور، ابتدا بخش [پیش از اجرا](#before-running) را بخوانید. حالت پیش‌فرض فقط شواهد را جمع‌آوری می‌کند. برای تحلیل پروندهٔ موجود به [راهنمای تحلیل](AGENTS.md) مراجعه کنید.
+
+## بررسی سازگاری پیش از اجرا
+
+برای بررسی نوع ویندوز و معماری فرایند، بدون درخواست دسترسی مدیر، اسکن یا ایجاد پرونده، دستور زیر را اجرا کنید.
+
+```powershell
+.\Collect.ps1 -CheckPlatform
+```
+
+کد خروج `0` در این حالت فقط به معنی سازگاری سیستم‌عامل و فرایند است. در ویندوز کلاینت، از جمله Windows 10 و Windows 11، هر دو اجراکننده پیش از درخواست دسترسی مدیر نام ویندوز و علت توقف را در همان پنجره نمایش می‌دهند. کد `4` یعنی سیستم‌عامل پشتیبانی نمی‌شود. ابزار را روی سرور هدف اجرا کنید. در صورت ناموفق بودن تشخیص نوع ویندوز، کد `1` و پیامی جدا برای بررسی CIM یا WMI نمایش داده می‌شود.
 
 ## راهنمای گزارش و آرشیو
 
@@ -92,6 +102,8 @@ For Defender, `.\Update-Kavosh.ps1 -Action Defender` requests signature updates 
 See [license](LICENSE) and [external components](THIRD-PARTY.md).
 
 ## Before running
+Use `powershell.exe -NoProfile -File .\Collect.ps1 -CheckPlatform` to check only the Windows edition, version and process architecture. This check runs before elevation and creates no evidence directory. Exit 0 for this option only confirms platform compatibility. Exit 4 means an unsupported operating system, including Windows client editions. Exit 1 covers detection failures and other startup errors. Both CMD launchers display the reason before pausing.
+
 Use only with authorization. This release targets 64-bit Windows Server 2012, 2012 R2, 2016, 2019, 2022 and 2025 with Windows PowerShell 3.0–5.1. Offline validation uses Windows PowerShell 5.1 and PowerShell 7. Full server collection still requires a pilot. Validate on a disposable representative server before production. PowerShell 7 is not the intended host. Evidence collection requires no downloads. Optional maintenance is separate and online. The package is unsigned. Follow your organization's script approval/signing policy. Do not weaken policy.
 
 Coordinate containment first. If disk imaging or memory acquisition is needed, ask the incident lead to set the order. Live collection changes the host: file creation, processes, module loads and audit events. It can overwrite recoverable data. Use dedicated local fixed NTFS storage when possible. No automatic upload, remediation, password dumping, memory capture, disk imaging or log clearing. Windows providers may contact domain infrastructure or start services. Avoid entering high-value domain credentials on a suspect machine.
