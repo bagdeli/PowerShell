@@ -4,7 +4,8 @@ set "DoctorPS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 if defined PROCESSOR_ARCHITEW6432 set "DoctorPS=%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
 if not exist "%DoctorPS%" (
   echo Built-in Windows PowerShell is unavailable. No software was installed.
-  pause
+  echo Press any key to continue . . .
+  pause >nul
   exit /b 1
 )
 if "%~1"=="" (
@@ -15,6 +16,7 @@ if "%~1"=="" (
 set "DoctorExit=%ERRORLEVEL%"
 if not "%DoctorExit%"=="0" (
   echo The script could not finish. Check local policy and the error above.
-  pause
+  echo Press any key to continue . . .
+  pause >nul
 )
 exit /b %DoctorExit%

@@ -40,7 +40,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 $script:ToolRoot=$PSScriptRoot
-$ToolVersion='3.3.0'
+$ToolVersion='3.3.1'
 $Company="Kavosh Etela'at Radin Parsian"
 $CompanyUrl='https://kavosh.info'
 $CompanyMail='info@kavosh.info'

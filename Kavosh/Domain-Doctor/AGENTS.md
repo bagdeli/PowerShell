@@ -1,4 +1,6 @@
-# راهنمای هوش مصنوعی Kavosh Domain Doctor 3.3.0
+# راهنمای هوش مصنوعی Kavosh Domain Doctor 3.3.1
+
+Keep all CMD and PowerShell prompts, progress messages, warnings and errors in English. Provide Persian only in the separate Persian report. Preserve original evidence values and both HTML reports.
 
 این ابزار با نام قبلی GPO Doctor برای بررسی وضعیت رایانهٔ Windows، حساب هدف، عضویت، نسخه‌های Group Policy و شواهد تکثیر Active Directory ساخته شده است. جمع‌آوری روی دستگاه فعلی انجام می‌شود. از مشاهدهٔ اختلاف در یک زمان، علت یا ضرورت تغییر عضویت را استنتاج نکن.
 

@@ -1,4 +1,6 @@
-# راهنمای هوش مصنوعی Kavosh Server Triage | KIRP 2.4.0
+# راهنمای هوش مصنوعی Kavosh Server Triage | KIRP 2.4.1
+
+Keep all CMD and PowerShell prompts, progress messages, warnings and errors in English. Provide Persian only in the separate Persian report. Preserve original evidence values and both HTML reports.
 
 KIRP برای گردآوری شواهد اولیه روی Windows Server است. خروجی به پاسخ‌گویی به رخداد کمک می‌کند. با آن نمی‌توان نبود آلودگی، هویت یک فرد، آسیب‌پذیری قطعی یا انطباق کامل وصله‌ها را اعلام کرد. سؤال «آیا سرور در معرض خطر است؟» را به شواهد قابل بررسی، بازهٔ زمانی و بخش‌های پوشش‌داده‌نشده تقسیم کن.
 

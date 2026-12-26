@@ -22,7 +22,8 @@ if not errorlevel 1 exit /b 0
 :perform
 "%PS%" -NoLogo -NoProfile -File "%~dp0Update-Kavosh.ps1" -Action %TASK%
 if errorlevel 1 goto failed
-pause
+echo Press any key to continue . . .
+pause >nul
 exit /b 0
 :release
 echo Checking the official bagdeli/PowerShell GitHub releases...
@@ -34,9 +35,11 @@ if errorlevel 2 exit /b 0
 if not errorlevel 1 exit /b 0
 "%PS%" -NoLogo -NoProfile -File "%~dp0Update-Kavosh.ps1" -Action Install
 if errorlevel 1 goto failed
-pause
+echo Press any key to continue . . .
+pause >nul
 exit /b 0
 :failed
 echo Update failed. Review the error above. Your current copy is unchanged.
-pause
+echo Press any key to continue . . .
+pause >nul
 exit /b 1

@@ -1,5 +1,5 @@
 ﻿#requires -Version 3.0
-# Prepared by Kavosh Etela'at Radin Parsian | KIRP 2.4.0
+# Prepared by Kavosh Etela'at Radin Parsian | KIRP 2.4.1
 [CmdletBinding()]
 param([Alias('Profile')][ValidateSet('Quick','Deep')][string]$CollectionProfile='Deep',
     [ValidateRange(16,32768)][int]$LogBudgetMB=512,
@@ -25,13 +25,11 @@ if($CollectionProfile -eq 'Quick' -and !$PSBoundParameters.ContainsKey('Days')){
 try {
  if($env:OS -ne 'Windows_NT' -or ![Environment]::Is64BitOperatingSystem){
   Write-Host '[KIRP 4] This collector requires 64-bit Windows Server 2012 or later. No collection started.' -ForegroundColor Yellow
-  Write-Host 'این ابزار به ویندوز سرور ۶۴ بیتی نسخهٔ ۲۰۱۲ یا جدیدتر نیاز دارد. گردآوری شروع نشد.'
   exit 4
  }
  try{$os=Get-CimInstance -ClassName Win32_OperatingSystem -OperationTimeoutSec 15 -ErrorAction Stop}
  catch{
   Write-Host '[KIRP 1] Windows edition could not be determined. Check local CIM/WMI access. No collection started.' -ForegroundColor Red
-  Write-Host 'تشخیص نوع ویندوز ممکن نشد. دسترسی به سرویس WMI را بررسی کنید. گردآوری شروع نشد.'
   Write-Host $_.Exception.Message
   exit 1
  }
@@ -39,26 +37,21 @@ try {
  Write-Host "Kavosh Server Triage | $($os.Caption) | $($os.Version)"
  if($platform -eq 'Unknown'){
   Write-Host '[KIRP 1] Windows returned incomplete or unknown platform information. No collection started.' -ForegroundColor Red
-  Write-Host 'اطلاعات نوع یا نسخهٔ ویندوز کافی نیست. گردآوری شروع نشد.'
   exit 1
  }
  if($platform -ne 'Supported'){
   if($platform -eq 'Client'){
    Write-Host '[KIRP 4] Windows client detected. This version only collects on Windows Server 2012 or later (64-bit).' -ForegroundColor Yellow
-   Write-Host 'این رایانه ویندوز کلاینت دارد. گردآوری فقط روی ویندوز سرور ۶۴ بیتی نسخهٔ ۲۰۱۲ یا جدیدتر پشتیبانی می‌شود.'
   }else{
    Write-Host '[KIRP 4] This Windows Server version is too old. Use 64-bit Windows Server 2012 or later.' -ForegroundColor Yellow
-   Write-Host 'نسخهٔ ویندوز سرور قدیمی است. این ابزار به ویندوز سرور ۶۴ بیتی نسخهٔ ۲۰۱۲ یا جدیدتر نیاز دارد.'
   }
   Write-Host 'Run the tool on the target server. Administrator rights cannot change OS compatibility.'
   Write-Host 'No data collected. No report created.'
-  Write-Host 'ابزار را روی سرور مقصد اجرا کنید. دسترسی مدیر این محدودیت را رفع نمی‌کند. داده‌ای جمع‌آوری و گزارشی ساخته نشد.'
   exit 4
  }
  if(![Environment]::Is64BitProcess){throw 'Start Run.cmd to use 64-bit Windows PowerShell on this server.'}
  if($CheckPlatform){
   Write-Host '[KIRP 0] OS and process architecture supported. Platform check only. No collection started.' -ForegroundColor Green
-  Write-Host 'نوع ویندوز و معماری اجرا پشتیبانی می‌شوند. فقط سازگاری بررسی شد و گردآوری شروع نشد.'
   exit 0
  }
  if($base -notmatch '^[A-Za-z]:\\' -or (New-Object IO.DriveInfo ($base.Substring(0,1))).DriveType -ne 'Fixed'){throw 'Extract the package to a local fixed drive.'}
@@ -91,7 +84,7 @@ try {
  }
  [void](Get-LogSelections $ChannelHours ([datetime]::UtcNow))
  $archive=$null;$imageResult=$null
- $toolVersion='2.4.0'
+ $toolVersion='2.4.1'
  $machine=$env:COMPUTERNAME
  $started=[DateTime]::UtcNow
  $since=$started.AddDays(-$Days)

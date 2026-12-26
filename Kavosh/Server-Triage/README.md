@@ -1,4 +1,4 @@
-# Kavosh Server Triage | KIRP 2.4.0
+# Kavosh Server Triage | KIRP 2.4.1
 Kavosh Etela'at Radin Parsian • Treat collected evidence as confidential.
 
 برای ثبت شواهد سرور، ابتدا بخش [پیش از اجرا](#before-running) را بخوانید. حالت پیش‌فرض فقط شواهد را جمع‌آوری می‌کند. برای تحلیل پروندهٔ موجود به [راهنمای تحلیل](AGENTS.md) مراجعه کنید.

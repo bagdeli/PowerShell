@@ -8,5 +8,6 @@ set "RC=%errorlevel%"
 if "%RC%"=="3" echo Scanner review needed. Inspect 09_Scan and Coverage.csv.
 if "%RC%"=="2" echo Collection has gaps. Inspect Coverage.csv and collection.log.
 if not "%RC%"=="0" if not "%RC%"=="2" if not "%RC%"=="3" if not "%RC%"=="4" echo Collection stopped. Review errors and policy. Exit code: %RC%
-pause
+echo Press any key to continue . . .
+pause >nul
 exit /b %RC%

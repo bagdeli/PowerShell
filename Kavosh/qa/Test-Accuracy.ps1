@@ -66,14 +66,23 @@ function Test-CollectorPlatform {
         @('Read error',-1,'',1,'CIM/WMI access')
     )
     $n=0
+    foreach($package in $kirp,$doctor){
+        $files=@(Get-ChildItem -LiteralPath $package -File | Where-Object Extension -in '.cmd','.ps1')
+        $bad=@(foreach($file in $files){
+            $body=[IO.File]::ReadAllText($file.FullName)
+            if($file.Extension -eq '.cmd' -and $body -match '[\u0600-\u06FF]|(?im)^\s*pause\s*$'){$file.Name}
+            if($body -match '(?im)^(?=.*(?:Write-Host|Read-Host|Write-Warning|Write-Error|Write-Progress|throw )).*[\u0600-\u06FF]'){$file.Name}
+        })
+        Test-Observation ('CLI-'+(Split-Path $package -Leaf)) ($bad.Count -eq 0) 'English console messages and launcher prompts' ($bad -join ', ')
+    }
     foreach($sample in $profiles){
         $n++
         $lines=& $probe -CheckPlatform 6>&1
         $code=$LASTEXITCODE
         $output=$lines -join ' '
-        $ok=$code -eq $sample[3] -and $output.Contains($sample[4]) -and $output.Contains("[KIRP $code]") -and
+        $ok=$output -notmatch '[\u0600-\u06FF]' -and $code -eq $sample[3] -and $output.Contains($sample[4]) -and $output.Contains("[KIRP $code]") -and
             $output -notmatch 'Approve the Windows UAC|Collection stopped' -and !(Test-Path -LiteralPath (Join-Path $work 'Results'))
-        if($sample[1] -eq 1){$ok=$ok -and $output.Contains($sample[0]) -and $output.Contains('No report created') -and $output -match '[\u0600-\u06FF]'}
+        if($sample[1] -eq 1){$ok=$ok -and $output.Contains($sample[0]) -and $output.Contains('No report created')}
         Test-Observation "OS$n" $ok "$($sample[0]) platform message and exit code" "Expected $($sample[3]), observed $code"
     }
 }

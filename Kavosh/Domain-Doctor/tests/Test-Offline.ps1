@@ -4,7 +4,7 @@
 param([string]$ExampleFolder,[string]$ExistingCapture)
 $ErrorActionPreference='Stop'
 $ToolRoot=Split-Path -Parent $PSScriptRoot
-$ToolVersion='3.3.0'; $Company="Kavosh Etela'at Radin Parsian";$CompanyUrl='https://kavosh.info';$CompanyMail='info@kavosh.info'
+$ToolVersion='3.3.1'; $Company="Kavosh Etela'at Radin Parsian";$CompanyUrl='https://kavosh.info';$CompanyMail='info@kavosh.info'
 $ReplayPath='offline';$NoPrompt=$true;$MaxReplicationMinutes=240;$TimeoutSeconds=15
 $work=Join-Path ([IO.Path]::GetTempPath()) ('KavoshDoctorTests_'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($work)
