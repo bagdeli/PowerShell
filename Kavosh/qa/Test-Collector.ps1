@@ -32,6 +32,13 @@ try {
     . "$base\LogArchive.ps1"
     . "$base\ImageAudit.ps1"
     foreach($part in 'Core','Scan','Report'){. "$base\Modules\$part.ps1"}
+    $securityView=New-SecurityView
+    foreach($seq in 8,9,2){
+        Add-SecurityObservation ([pscustomobject]@{Channel='Security';EventID=4624;LogonType='2';Target='fixture';UTC='2026-01-02T00:00:00Z';RecordID=$seq;TargetSID='S-1-5-21-99'})
+    }
+    $probe=Get-SecuritySummary
+    Assert-Render ($probe.Accounts[0].RecordID -eq 9 -and $probe.Interactive[0].RecordID -eq 9 -and $probe.Accounts.Count -eq 1) 'Unordered logins with matching timestamps'
+    $securityView=New-SecurityView
     foreach($row in @('2026-01-01T23:59:59Z','2026-01-02T00:00:00Z','2026-01-02T09:00:00Z')){
         Add-SelectedRecord ([pscustomobject]@{UTC=$row;EventID=4624;Channel='Security';LogonType='10'})
     }
@@ -111,6 +118,13 @@ try {
                 $record.Action=if($j -eq 50){'User created'}else{'User deleted'};$label=$record.Action
                 $record.Subject='ops-demo';$record.Target='temporary-demo';$record.SourceAddress='';$record.LogonType=''
             }
+            if($i -eq 13 -and $j -eq 52){
+                $record.EventID=$id=4698;$record.Action=$label='Task created';$record.Subject='ops-demo'
+                $record.Target=$record.SourceAddress=$record.LogonType=''
+                $record | Add-Member NoteProperty Object '\Example\Backup'
+            }
+            if($j -eq 35 -and $id -eq 4624){$record.LogonType='3'}
+            Add-SecurityObservation $record
             Add-SelectedRecord $record
             [void]$fixtureRows.Add($record)
             $counts["Security / $id / $label"]++;$total++
@@ -138,6 +152,17 @@ try {
         )
     }
     $imageResult=[pscustomobject]@{Depth='Quick';State='PARTIAL';Targets=72;Associations=99;Detections=0;Unconfirmed=3;Scanner='ClamAV (simulated)';Exit=0;Detail='Three associations lack readable files.'}
+    function Get-ScheduledTaskInfo($InputObject){
+        if($InputObject.TaskName -eq 'Unavailable'){throw 'Simulated denial'}
+        [pscustomobject]@{LastTaskResult=267011;LastRunTime=[datetime]'1899-12-30';NumberOfMissedRuns=1}
+    }
+    $task=[pscustomobject]@{TaskPath='\Example\';TaskName='Backup';Settings=@{Enabled=$true;Hidden=$true};Principal=@{UserId='EXAMPLE\svc'};Actions=@(@{Execute='C:\Temp\backup.exe';Arguments='SECRET_TEST'})}
+    $sampleTask=Read-TaskReview $task
+    Assert-Render ($sampleTask.Flags -match 'CheckPath' -and !$sampleTask.LastRunUtc -and $sampleTask.Result -eq '0x00041303' -and $sampleTask.Flags -notmatch 'CheckResult') 'Never run task and path review'
+    [void]$securityView.Tasks.Add($sampleTask)
+    $task.TaskName='Unavailable'
+    Assert-Render ((Read-TaskReview $task).Flags -match 'InfoUnavailable') 'Runtime access denied'
+    $fw=@(@{Name='Domain';Enabled=$true});$rdp=@{fDenyTSConnections=0}
     Publish -Simulated
     $demo=[IO.File]::ReadAllText("$root\Summary.json")|ConvertFrom-Json
     $page=[IO.File]::ReadAllText("$root\Report.html")
@@ -145,6 +170,10 @@ try {
     Assert-Render ($fa.Contains('lang="fa" dir="rtl"') -and $fa.Contains('ورودهای ناموفق') -and $fa.Contains('بررسی کمبود شواهد')) 'Persian direction and triage guidance'
     Assert-Render ($fa.Contains("$total رکورد در 14 روز") -and $fa.Contains('70 رخداد منتخب')) 'Persian activity and failure counts'
     Assert-Render ($fa.Contains("href='Report.html'") -and $page.Contains("href='Report.fa.html'")) 'Language navigation both ways'
+    $v=$demo.SecurityReview
+    Assert-Render ($v.Accounts[0].RecordID -eq 1748 -and $v.Interactive.Count -eq 30 -and $v.Accounts[0].Occurrences -eq $v.Totals.Interactive) 'Latest per user and bounded history'
+    Assert-Render ($v.Failed.Count -eq 30 -and $v.Totals.Failed -eq 70 -and $v.Other[0].LogonType -eq '3') 'Logon classes separated'
+    Assert-Render ($v.TaskEvents[0].Subject -eq 'ops-demo' -and $fa.Contains('وظایف زمان‌بندی‌شده') -and $page.Contains('backup.exe') -and !$page.Contains('SECRET_TEST') -and $v.Controls.Count -eq 2) 'Bilingual tasks and controls'
     $sourceLogo=[Convert]::ToBase64String([IO.File]::ReadAllBytes("$base\assets\Kavosh.svg"))
     Assert-Render ($fa.Contains($sourceLogo) -and $page.Contains($sourceLogo)) 'Same company SVG in both views'
     Assert-Render ($fa.Contains('ops-demo') -and $page.Contains('temporary-demo') -and $fa.Contains('ClamAV (simulated)')) 'Actor, target and image summary'

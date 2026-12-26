@@ -1,5 +1,5 @@
 ﻿#requires -Version 3.0
-# Prepared by Kavosh Etela'at Radin Parsian | KIRP 2.2.1
+# Prepared by Kavosh Etela'at Radin Parsian | KIRP 2.3.0
 [CmdletBinding()]
 param([Alias('Profile')][ValidateSet('Quick','Deep')][string]$CollectionProfile='Deep',
     [ValidateRange(16,32768)][int]$LogBudgetMB=512,
@@ -91,7 +91,7 @@ try {
  }
  [void](Get-LogSelections $ChannelHours ([datetime]::UtcNow))
  $archive=$null;$imageResult=$null
- $toolVersion='2.2.1'
+ $toolVersion='2.3.0'
  $machine=$env:COMPUTERNAME
  $started=[DateTime]::UtcNow
  $since=$started.AddDays(-$Days)
@@ -114,6 +114,7 @@ try {
   [void][IO.Directory]::CreateDirectory((Join-Path $root $d))
  }
  . "$base\Modules\Core.ps1"
+ $securityView=New-SecurityView
  Log "START $brand | KIRP $toolVersion | $caseId | Operator: $($principal.Identity.Name) | PS $($PSVersionTable.PSVersion) | timeline since $($since.ToString('o'))"
  Write-Host "Evidence directory: $root"
  foreach($moduleName in 'Inventory','Roles','Events'){

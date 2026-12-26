@@ -29,7 +29,13 @@ Snapshot '05_Software/Installed' {
 }
 Snapshot '05_Software/Drivers' {Get-CimInstance Win32_SystemDriver | Select-Object Name,PathName,StartMode,State,ServiceType}
 Snapshot '05_Software/Startup' {Get-CimInstance Win32_StartupCommand | Select-Object Name,Location,User,Command}
-Snapshot '05_Software/Tasks' {Get-ScheduledTask | Select-Object TaskName,TaskPath,State,@{n='Principal';e={$_.Principal.UserId}},@{n='Actions';e={@($_.Actions | Select-Object Execute,Arguments,ClassId,WorkingDirectory)}},@{n='Triggers';e={@($_.Triggers | Select-Object Enabled,StartBoundary,EndBoundary)}}}
+Snapshot '05_Software/Tasks' {Get-ScheduledTask | ForEach-Object {
+ $item=Read-TaskReview $_
+ [void]$securityView.Tasks.Add($item)
+ $_
+} | Select-Object TaskName,TaskPath,State,@{n='Principal';e={$_.Principal.UserId}},@{n='Actions';e={@($_.Actions | Select-Object Execute,Arguments,ClassId,WorkingDirectory)}},@{n='Triggers';e={@($_.Triggers | Select-Object Enabled,StartBoundary,EndBoundary)}}}
+$missing=@($securityView.Tasks | Where-Object Error).Count
+if($missing){Mark 'Task runtime' PARTIAL ($securityView.Tasks.Count-$missing) "$missing runtime queries failed. See Summary.json."}
 Snapshot '05_Software/Hotfixes' {$script:hot=@(Get-HotFix | Select-Object HotFixID,Description,InstalledBy,InstalledOn);$hot}
 Snapshot '05_Software/Packages' {Get-WindowsPackage -Online | Select-Object PackageName,PackageState,ReleaseType,InstallTime}
 Snapshot '05_Software/RebootIndicators' {[pscustomobject]@{CBS=Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending';WU=Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired';PendingRename=[bool](Get-ItemProperty -LiteralPath "$sys\Control\Session Manager").PendingFileRenameOperations}}

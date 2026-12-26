@@ -1,4 +1,4 @@
-# Kavosh Server Triage | KIRP 2.2.1
+# Kavosh Server Triage | KIRP 2.3.0
 Kavosh Etela'at Radin Parsian • Treat collected evidence as confidential.
 
 برای ثبت شواهد سرور، ابتدا بخش [پیش از اجرا](#before-running) را بخوانید. حالت پیش‌فرض فقط شواهد را جمع‌آوری می‌کند. برای تحلیل پروندهٔ موجود به [راهنمای تحلیل](AGENTS.md) مراجعه کنید.
@@ -136,3 +136,15 @@ Correlate Security 4624/4625 with username, domain, IP, workstation, authenticat
 
 ## Acceptance test on each target build
 Use isolated lab systems, known test logons and a representative role. Check elevation approval and refusal, policy-blocked execution, localization and missing providers. Compare versions, roles and timestamps with native tools. Open exported EVTX in Event Viewer and compare known events to timelines, HTML and text. Check that case ACLs allow only administrators and SYSTEM. Verify an unchanged copy; add, change and remove files on separate disposable copies and require verification failure. Check exit codes, resource usage and output sizes before rollout.
+
+## ورودها، وظایف و وضعیت حفاظتی
+
+در Report.fa.html از «ورودها» به آخرین ورود تعاملی هر حساب و تلاش‌های ناموفق بروید. بخش وظایف، حساب اجرا، زمان‌ها، فایل اجرایی، نتیجه و سابقهٔ تغییر با حساب عامل را جدا نمایش می‌دهد. دادهٔ کامل رخدادهای منتخب در 08_Timeline و اطلاعات خام و حساس وظایف در 05_Software/Tasks.txt است. هش درخواستی برای ClamAV، هش Offline\Files.csv از رسید مستقل آماده‌سازی است. با انتخاب Evidence و خاموش بودن Process images نیازی به وارد کردن آن نیست.
+
+### Security review
+
+Both profiles include current scheduled tasks and all named interactive accounts seen in the selected window. Summary.json → SecurityReview includes the newest 30 events per category plus Totals. Interactive covers 4624 types 2, 10, 11 and 12. Other includes network, service, unlock and unclassified successes. Failed covers 4625. The latest account observation uses SID where available, otherwise domain and name. UTC and record ID determine order. Consult Coverage.csv for incomplete reads, retention and missing runtime data.
+
+TaskEvents covers 4698–4702. Changes includes service installs, audit policy, lockouts and security group membership changes. Controls shows observed Defender, firewall and RDP settings. CheckPath highlights Temp, Downloads and AppData paths. CheckResult requests interpretation of a nonzero result outside 0x41300–0x41308. MissedRuns and InfoUnavailable indicate scheduling gaps and runtime query failures. A blank time may be unavailable or unscheduled. These indicators require verification. Keep raw task arguments private.
+
+Microsoft references include [4624](https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4624), [4625](https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4625), [task auditing](https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/audit-other-object-access-events) and [scheduler status codes](https://learn.microsoft.com/en-us/windows/win32/taskschd/task-scheduler-error-and-success-constants).
