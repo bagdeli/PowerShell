@@ -1,7 +1,50 @@
+function Get-KavoshTrustFolder {
+    $local=[Environment]::GetFolderPath('LocalApplicationData')
+    if(!$local){throw 'Windows user profile unavailable.'}
+    Join-Path $local 'Kavosh\Trust'
+}
+function Get-KavoshReceiptPath([string]$Digest){
+    if($Digest -notmatch '^[a-f0-9]{64}$'){throw 'Invalid kit identifier.'}
+    Join-Path (Get-KavoshTrustFolder) ('ClamAV-'+$Digest.ToUpperInvariant()+'.sha256')
+}
+function Save-KavoshReceipt([string]$Digest){
+    $path=Get-KavoshReceiptPath $Digest
+    $dir=[IO.Directory]::CreateDirectory((Split-Path -Parent $path))
+    for($p=$dir;$p;$p=$p.Parent){
+        if($p.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Receipt folder contains a link.'}
+    }
+    if(![IO.File]::Exists($path)){
+        $stream=[IO.File]::Open($path,'CreateNew','Write','None')
+        try{$bytes=[Text.Encoding]::ASCII.GetBytes($Digest);$stream.Write($bytes,0,$bytes.Length)}
+        finally{$stream.Dispose()}
+    }
+    if((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint -or [IO.File]::ReadAllText($path).Trim() -ne $Digest){throw 'Receipt verification failed.'}
+    return $path
+}
+function Resolve-KavoshReceipt([string]$Folder,[string]$Approved){
+    $index=Join-Path $Folder 'Offline\Files.csv'
+    if(!(Test-Path -LiteralPath $index -PathType Leaf) -or !(Test-Path -LiteralPath (Join-Path $Folder 'Offline\ClamAV\clamscan.exe') -PathType Leaf)){
+        throw 'ClamAV is not installed in this copy.'
+    }
+    $digest=(Get-FileHash -LiteralPath $index -Algorithm SHA256 -ErrorAction Stop).Hash
+    if($Approved){
+        if($Approved -ne $digest){throw 'The kit differs from the approved inventory.'}
+        return $Approved
+    }
+    $path=Get-KavoshReceiptPath $digest
+    if(!(Test-Path -LiteralPath $path -PathType Leaf)){throw 'No trusted preparation record for this kit. It may have changed.'}
+    $item=Get-Item -LiteralPath $path -Force -ErrorAction Stop
+    if($item.Length -gt 256){throw 'Invalid preparation record.'}
+    for($p=$item.Directory;$p;$p=$p.Parent){
+        if($p.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Receipt folder contains a link.'}
+    }
+    if($item.Attributes -band [IO.FileAttributes]::ReparsePoint -or [IO.File]::ReadAllText($path).Trim() -ne $digest){throw 'Preparation record does not match the kit.'}
+    return $digest
+}
 function Get-VerifiedClam([string]$base,[string]$OfflineHash){
  $dir="$base\Offline"; $index="$dir\Files.csv"
  if(!(Test-Path -LiteralPath $index -PathType Leaf)){throw 'No completed Offline kit. Run Prepare-Offline.ps1 on a clean workstation.'}
- if(!$OfflineHash){throw 'Supply -OfflineHash from the separate trusted Files.csv receipt. ClamAV was not started.'}
+ if(!$OfflineHash){$OfflineHash=Resolve-KavoshReceipt $base ''}
  if((Get-LogFileHash $index) -ne $OfflineHash){throw 'Offline inventory does not match the independently supplied digest.'}
  $listed=@{}
  foreach($row in (Import-Csv -LiteralPath $index)){
@@ -25,7 +68,7 @@ function Get-VerifiedClam([string]$base,[string]$OfflineHash){
 
  $exe="$dir\ClamAV\clamscan.exe"
  if(!(Test-Path -LiteralPath $exe -PathType Leaf)){throw 'Missing clamscan.exe.'}
- [pscustomobject]@{Exe=$exe;Prepared=$meta.PreparedUTC;Version=$meta.Scanner;Stale=($age -gt 72 -or $age -lt -1)}
+ [pscustomobject]@{Exe=$exe;Receipt=$OfflineHash;Prepared=$meta.PreparedUTC;Version=$meta.Scanner;Stale=($age -gt 72 -or $age -lt -1)}
 }
 function Get-ProcessFiles([string]$Depth) {
     $known=@{}

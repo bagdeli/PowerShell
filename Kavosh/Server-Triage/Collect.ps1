@@ -1,5 +1,5 @@
 ﻿#requires -Version 3.0
-# Prepared by Kavosh Etela'at Radin Parsian | KIRP 2.4.1
+# Prepared by Kavosh Etela'at Radin Parsian | KIRP 2.5.0
 [CmdletBinding()]
 param([Alias('Profile')][ValidateSet('Quick','Deep')][string]$CollectionProfile='Deep',
     [ValidateRange(16,32768)][int]$LogBudgetMB=512,
@@ -76,7 +76,7 @@ try {
  . "$base\LogArchive.ps1"
  . "$base\ImageAudit.ps1"
  if($Interactive){
-  $plan=Read-CollectionPlan $Days $LogBudgetMB 3650 -ServerTool
+  $plan=Read-CollectionPlan $Days $LogBudgetMB 3650 -ServerTool -Approved $OfflineHash
   if(!$plan){Write-Host 'Cancelled.';exit 0}
   $CollectionProfile=$plan.Profile;$LogBudgetMB=$plan.Budget;$ChannelHours=$plan.Hours
  $ImageScan=$plan.Images;if($plan.Pin){$OfflineHash=$plan.Pin}
@@ -84,7 +84,7 @@ try {
  }
  [void](Get-LogSelections $ChannelHours ([datetime]::UtcNow))
  $archive=$null;$imageResult=$null
- $toolVersion='2.4.1'
+ $toolVersion='2.5.0'
  $machine=$env:COMPUTERNAME
  $started=[DateTime]::UtcNow
  $since=$started.AddDays(-$Days)

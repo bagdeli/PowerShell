@@ -1,4 +1,4 @@
-# راهنمای هوش مصنوعی Kavosh Domain Doctor 3.3.1
+# راهنمای هوش مصنوعی Kavosh Domain Doctor 3.4.0
 
 Keep all CMD and PowerShell prompts, progress messages, warnings and errors in English. Provide Persian only in the separate Persian report. Preserve original evidence values and both HTML reports.
 
@@ -72,7 +72,7 @@ Keep all CMD and PowerShell prompts, progress messages, warnings and errors in E
 
 در جدول امضا هر مسیر یک بار می‌آید. ProcessImages.csv ارتباط PID با مسیر، SHA256، ناشر و علت خطا را نگه می‌دارد. Unconfirmed تعداد ارتباط‌های فاقد تأیید است و شامل مسیرهای غیرقابل‌خواندن می‌شود. در حالت Deep یک فایل ممکن است به چند پردازش مرتبط باشد.
 
-برای بررسی دستی، Update.cmd گزینهٔ ۳ را روی ایستگاه مورد اعتماد اجرا کنید و پوشهٔ Optional را همراه نسخهٔ مربوط نگه دارید. گزینهٔ ۶ یا P در منوی گردآوری Process Explorer را باز می‌کند. گزینهٔ Options > Verify Image Signatures و ستون Verified Signer را بررسی کنید. نتیجهٔ این پنجره وارد گزارش نمی‌شود. برای اسکن آنتی‌ویروس آفلاین، Q یا D به کیت و رسید مستقل نیاز دارد.
+برای بررسی دستی، Update.cmd گزینهٔ ۳ را روی ایستگاه مورد اعتماد اجرا کنید و پوشهٔ Optional را همراه نسخهٔ مربوط نگه دارید. گزینهٔ ۶ یا P در منوی گردآوری Process Explorer را باز می‌کند. گزینهٔ Options > Verify Image Signatures و ستون Verified Signer را بررسی کنید. نتیجهٔ این پنجره وارد گزارش نمی‌شود. برای Q و D از رسید خودکار گزینهٔ ۲ Update.cmd در %LOCALAPPDATA%\Kavosh\Trust استفاده کن. از کاربر هش نخواه. رسید را جداگانه از مبدأ معتبر منتقل کن. در نبود کیت یا رسید، پیشنهاد جایگزین S یا M را بررسی امضا گزارش کن. اجرای ClamAV را فقط با شواهد اجرای موتور تأیید کن.
 
 Use -ImageScan SignQuick or SignDeep for Windows signature checks. P opens the optional Microsoft GUI. Q and D use ClamAV. Keep Optional and all evidence private.
 

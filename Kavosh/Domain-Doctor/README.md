@@ -1,4 +1,4 @@
-# Kavosh Domain Doctor 3.3.1
+# Kavosh Domain Doctor 3.4.0
 
 **Kavosh Etela'at Radin Parsian**
 https://kavosh.info · info@kavosh.info
@@ -35,7 +35,15 @@ Kavosh Domain Doctor expands GPO Doctor into a portable Windows domain troublesh
 
 ### اسکن آفلاین فایل‌های پردازش
 
-روی یک رایانهٔ مورد اعتماد و متصل، از نسخه‌ای جداگانه برای آماده‌سازی موتور استفاده کنید. در همان پوشه `.\Update-Kavosh.ps1 -Action ClamAV` بستهٔ رسمی و امضاها را به‌روز می‌کند. `Offline` را همراه ابزار و هش `Files.csv` را از مسیر مستقل به مقصد برسانید. از `-ImageScan Quick -OfflineHash $approved` برای فایل اجرایی و از `-ImageScan Deep -OfflineHash $approved` برای ماژول‌های قابل مشاهده نیز استفاده کنید. پیش‌فرض `Off` است. اسکن عمومی و اسکن پردازش تنظیمات جدا دارند. پوشهٔ `Images` حاوی `ProcessImages.csv`، خلاصه و در صورت اجرای موتور، دو لاگ استاندارد است.
+برای شروع ساده، گزینهٔ ۱ و سپس S را انتخاب کنید. M ماژول‌ها را هم بررسی می‌کند. این دو گزینه از قابلیت بررسی امضای ویندوز استفاده می‌کنند و به نصب برنامه یا وارد کردن هش نیاز ندارند. Enter در انتخاب نوع بررسی، آن مرحله را رد می‌کند.
+
+برای اسکن آنتی‌ویروس Q یا D، روی رایانهٔ متصل و مورد اعتماد در یک نسخهٔ تمیز ابزار، گزینهٔ ۲ در `Update.cmd` را اجرا کنید. پس از آماده‌سازی موفق، پوشهٔ `Offline` کنار ابزار و رسید اختصاصی `ClamAV-*.sha256` در `%LOCALAPPDATA%\Kavosh\Trust` ساخته می‌شود. در همان حساب رسید خودکار خوانده می‌شود. برای رایانه یا حساب دیگر، پوشهٔ Offline را کنار ابزار و فایل رسید را از مسیر مورد اعتماد جداگانه در پوشهٔ Trust همان حساب قرار دهید. هر دو ابزار با همان کیت و رسید سازگارند. مسیر دقیق رسید هنگام آماده‌سازی نمایش داده می‌شود. مقدار ثابت عمومی وجود ندارد.
+
+اگر کیت یا رسید مطابق در دسترس نباشد، برنامه پیش از تأیید نهایی به‌جای Q یا D بررسی امضای ویندوز را پیشنهاد می‌دهد. Enter در تأیید نهایی برنامهٔ نمایش‌داده‌شده را اجرا می‌کند و N انصراف است. بررسی امضا اسکن بدافزار نیست. اگر فایل‌های کیت دستکاری شده باشند، موتور اجرا نمی‌شود. برای دریافت رسید جدید کیت را دوباره از منبع معتبر آماده کنید. رسید را از روی فایل‌های مقصد نسازید.
+
+Use S or M for Windows signatures. For ClamAV use Update.cmd option 2. A successful build saves an independent record in `%LOCALAPPDATA%\Kavosh\Trust`. Transfer the matching record separately for another account or PC. No manual digest entry is needed. An explicit `-OfflineHash` overrides automatic lookup.
+
+پوشهٔ `Images` حاوی `ProcessImages.csv`، خلاصه و در صورت اجرای موتور، دو لاگ استاندارد است.
 
 برای هر پیوند پردازش و فایل، PID، زمان شروع در صورت دسترسی، مسیر، SHA-256 و نتیجه ثبت می‌شود. فایل یکسان یک بار در فهرست هدف می‌آید. فایل ناخوانا، تغییر فایل، فقدان پاسخ موتور، شناسایی تهدید و خطای موتور را تفکیک کنید. اسکن روی فایل دیسک است و سالم بودن حافظهٔ فرایند را اثبات نمی‌کند. این قابلیت VirusTotal یا سرویس ارسال نمونه را فراخوانی نمی‌کند. برای بررسی تعاملی بیشتر می‌توانید [Process Explorer](https://learn.microsoft.com/en-us/sysinternals/downloads/process-explorer) را جداگانه از مایکروسافت بگیرید. ابزار آن را خودکار نصب یا اجرا نمی‌کند.
 
@@ -201,7 +209,7 @@ No Pester or other test module is required. The tests use protocol-shaped input,
 
 در جدول امضا هر مسیر یک بار می‌آید. ProcessImages.csv ارتباط PID با مسیر، SHA256، ناشر و علت خطا را نگه می‌دارد. Unconfirmed تعداد ارتباط‌های فاقد تأیید است و شامل مسیرهای غیرقابل‌خواندن می‌شود. در حالت Deep یک فایل ممکن است به چند پردازش مرتبط باشد.
 
-برای بررسی دستی، Update.cmd گزینهٔ ۳ را روی ایستگاه مورد اعتماد اجرا کنید و پوشهٔ Optional را همراه نسخهٔ مربوط نگه دارید. گزینهٔ ۶ یا P در منوی گردآوری Process Explorer را باز می‌کند. گزینهٔ Options > Verify Image Signatures و ستون Verified Signer را بررسی کنید. نتیجهٔ این پنجره وارد گزارش نمی‌شود. برای اسکن آنتی‌ویروس آفلاین، Q یا D به کیت و رسید مستقل نیاز دارد.
+برای بررسی دستی، Update.cmd گزینهٔ ۳ را روی ایستگاه مورد اعتماد اجرا کنید و پوشهٔ Optional را همراه نسخهٔ مربوط نگه دارید. گزینهٔ ۶ یا P در منوی گردآوری Process Explorer را باز می‌کند. گزینهٔ Options > Verify Image Signatures و ستون Verified Signer را بررسی کنید. نتیجهٔ این پنجره وارد گزارش نمی‌شود. برای اسکن آنتی‌ویروس آفلاین، Q یا D از کیت و رسید خودکار استفاده می‌کند.
 
 Use -ImageScan SignQuick or SignDeep for Windows signature checks. P opens the optional Microsoft GUI. Q and D use ClamAV. Keep Optional and all evidence private.
 

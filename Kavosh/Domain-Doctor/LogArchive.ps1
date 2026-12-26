@@ -18,7 +18,7 @@ function Get-LogSelections([string]$Text,[datetime]$End){
     }
     return $ranges
 }
-function Read-CollectionPlan([int]$DefaultDays,[int]$Budget,[int]$MaxDays,[switch]$ServerTool) {
+function Read-CollectionPlan([int]$DefaultDays,[int]$Budget,[int]$MaxDays,[switch]$ServerTool,[string]$KitRoot=$PSScriptRoot,[string]$Approved) {
     Write-Host 'Kavosh | 1 Quick: 24 hours, priority logs. 2 Deep: all registered local channels. 3 Advanced. Q Cancel.' -ForegroundColor Cyan
     $answer=Read-Host 'Collect sensitive Windows records locally [1/2/3/Q, default 1]'
     if($answer -eq 'Q'){return}
@@ -54,14 +54,32 @@ function Read-CollectionPlan([int]$DefaultDays,[int]$Budget,[int]$MaxDays,[switc
             $engine=if($name -eq 'C'){'ClamAV'}elseif($name -eq 'B'){'Both'}else{'Defender'}
         }
     }
-    $im=Read-Host 'Process images: S signature CLI, M signatures + modules, P Microsoft Process Explorer (manual signatures), Q ClamAV files, D ClamAV files + modules, N skip [N]'
-    if($im -notin '','N','Q','D','P','S','M'){throw 'Invalid image scan selection.'}
+    Write-Host 'Process images | S Windows signatures (recommended) / M signatures + modules'
+    Write-Host '                 P Process Explorer (manual) / N skip'
+    Write-Host '                 Q ClamAV files / D ClamAV files + modules (optional kit)'
+    do{
+        $im=([string](Read-Host 'Choose S, M, P, Q, D or N [Enter = skip]')).Trim()
+        $valid=$im -in '','N','Q','D','P','S','M'
+        if(!$valid){Write-Host 'Please choose a listed option or press Enter to skip.'}
+    }until($valid)
     if($im -in 'Q','D'){$images=if($im -eq 'Q'){'Quick'}else{'Deep'}}
-    if($im -eq 'P'){Write-Host 'Manual Process Explorer review after confirmation. Requires Update.cmd option 3. No ClamAV receipt needed for this review.'}
+    if($im -eq 'P'){Write-Host 'Manual review requires Update.cmd option 3.'}
     if($im -in 'S','M'){$images=if($im -eq 'S'){'SignQuick'}else{'SignDeep'}}
     if($engine -in 'Both','ClamAV' -or $images -in 'Quick','Deep'){
-        $pin=Read-Host 'Paste the trusted SHA-256 of Offline\Files.csv from your separate receipt'
-        if($pin -notmatch '^[a-f0-9]{64}$'){throw 'Expected a separate SHA-256 receipt.'}
+        try{
+            $pin=Resolve-KavoshReceipt $KitRoot $Approved
+            Write-Host 'ClamAV preparation record found. All kit files will be verified before scanning.'
+        }catch{
+            Write-Warning $_.Exception.Message
+            Write-Host 'ClamAV will not run. To set it up later, use Update.cmd option 2 on a trusted connected PC.'
+            if($engine -eq 'Both'){$engine='Defender';Write-Host 'Only the requested Defender scan remains.'}
+            elseif($engine -eq 'ClamAV'){$engine='Auto';$mode='Evidence';Write-Host 'General antivirus scan skipped. Evidence collection is available.'}
+            if($images -in 'Quick','Deep'){
+                $images=if($images -eq 'Quick'){'SignQuick'}else{'SignDeep'}
+                Write-Host 'Proposed alternative: Windows signature verification only. This does not scan for malware.' -ForegroundColor Yellow
+                Write-Host 'Windows may contact certificate services. Choose N below to cancel this plan.'
+            }
+        }
     }
     Write-Host "$profile | $days day(s) | overrides [$hours] | ZIP limit $Budget MiB | extra scan $mode $engine | process images $images | manual Process Explorer $($im -eq 'P')"
     if((Read-Host 'Proceed on this authorized host? [Y/n]') -notin '','Y'){return}

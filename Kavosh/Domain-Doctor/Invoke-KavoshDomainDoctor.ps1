@@ -40,7 +40,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 $script:ToolRoot=$PSScriptRoot
-$ToolVersion='3.3.1'
+$ToolVersion='3.4.0'
 $Company="Kavosh Etela'at Radin Parsian"
 $CompanyUrl='https://kavosh.info'
 $CompanyMail='info@kavosh.info'
@@ -181,7 +181,7 @@ if(-not $NoPrompt -and -not $Credential -and -not (Test-IsAdmin) -and [Environme
 }
 if(!$ReplayPath){
  if($Interactive -and !$NoPrompt){
-  $plan=Read-CollectionPlan $EventDays $LogBudgetMB 90
+  $plan=Read-CollectionPlan $EventDays $LogBudgetMB 90 -Approved $OfflineHash
   if(!$plan){Write-Host 'Cancelled.';exit 0}
   $Profile=$plan.Profile;$LogBudgetMB=$plan.Budget;$ChannelHours=$plan.Hours
  $ImageScan=$plan.Images;if($plan.Pin){$OfflineHash=$plan.Pin}

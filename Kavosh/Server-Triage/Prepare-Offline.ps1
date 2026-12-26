@@ -64,6 +64,8 @@ try{
  } | Export-Csv -LiteralPath "$work\Files.csv" -Encoding UTF8 -NoTypeInformation
  Copy-Item -LiteralPath "$work\Files.csv" -Destination "$stage\Files.csv"
  $receipt=(Get-FileHash -LiteralPath "$stage\Files.csv").Hash
+ . "$PSScriptRoot\ImageAudit.ps1"
+ $savedReceipt=Save-KavoshReceipt $receipt
  $backup=$null
  if(Test-Path -LiteralPath $kit){
   if(!$Refresh){throw 'Unexpected kit during preparation.'}
@@ -73,7 +75,9 @@ try{
  }
  try{[IO.Directory]::Move($stage,$kit)}
  catch{if($backup -and !(Test-Path -LiteralPath $kit)){[IO.Directory]::Move($backup,$kit)};throw}
- Write-Host "Ready: $kit | Record Files.csv SHA256 independently: $receipt"
+ Write-Host "ClamAV ready: $kit"
+ Write-Host "Trusted preparation record saved automatically: $savedReceipt"
+ Write-Host 'For another PC, deliver this record separately to %LOCALAPPDATA%\Kavosh\Trust for the account running the tool.'
 }finally{
  [Net.ServicePointManager]::SecurityProtocol=$previousTls
  $check=Get-Item -LiteralPath $work -Force

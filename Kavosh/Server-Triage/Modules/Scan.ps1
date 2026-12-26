@@ -2,7 +2,7 @@
 function Resolve-Clam {
  $kit=Get-VerifiedClam $base $OfflineHash
  if($kit.Stale){Mark 'ClamAV kit age' PARTIAL 0 'Kit older than 72 hours or clock mismatch. Refresh on clean workstation.'}
- Mark 'ClamAV kit' OK 1 "Prepared $($kit.Prepared) | $($kit.Version) | Inventory SHA256 $OfflineHash"
+ Mark 'ClamAV kit' OK 1 "Prepared $($kit.Prepared) | $($kit.Version) | Inventory SHA256 $($kit.Receipt)"
  Copy-Item -LiteralPath "$base\Offline\Source.json" -Destination "$scanDir\Source.json"
  return $kit.Exe
 }

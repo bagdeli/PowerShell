@@ -3,7 +3,7 @@ setlocal
 set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 if exist "%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe" set "PS=%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
 echo 1. Check and update Kavosh in a separate folder
-echo 2. Prepare or refresh ClamAV on a clean connected workstation
+echo 2. Set up or refresh ClamAV and save verification automatically (trusted PC)
 echo 3. Get Microsoft Process Explorer x64 and its license
 echo 4. Update Microsoft Defender signatures
 echo 5. Show prerequisites

@@ -135,6 +135,37 @@ try{
     }
     $script:answers.Enqueue('Q')
     Confirm-Example ($null -eq (Read-CollectionPlan 30 512 3650)) 'menu cancel'
+    function Get-KavoshTrustFolder {Join-Path $temp 'TestTrust'}
+    foreach($answer in '1','d',''){$script:answers.Enqueue($answer)}
+    $plan=Read-CollectionPlan 3 256 90 -KitRoot $temp
+    Confirm-Example ($plan.Images -eq 'SignDeep' -and !$plan.Pin -and !$script:answers.Count) 'D followed by Enter without a kit'
+    foreach($answer in '1','Q','C','Q',''){$script:answers.Enqueue($answer)}
+    $plan=Read-CollectionPlan 30 512 3650 -ServerTool -KitRoot $temp
+    Confirm-Example ($plan.Images -eq 'SignQuick' -and $plan.Mode -eq 'Evidence' -and !$plan.Pin) 'Server without optional antivirus'
+    $kitPath=Join-Path $temp 'Offline'
+    [void][IO.Directory]::CreateDirectory("$kitPath\ClamAV")
+    [IO.File]::WriteAllText("$kitPath\ClamAV\clamscan.exe",'test only - never executed')
+    [IO.File]::WriteAllText("$kitPath\Source.json",(@{Scanner='Fixture';PreparedUTC=[datetime]::UtcNow.ToString('o')}|ConvertTo-Json))
+    & {foreach($relative in 'ClamAV\clamscan.exe','Source.json'){
+        [pscustomobject]@{Path=$relative;SHA256=(Get-LogFileHash "$kitPath\$relative")}
+    }} | Export-Csv -LiteralPath "$kitPath\Files.csv" -NoTypeInformation -Encoding UTF8
+    $digest=Get-LogFileHash "$kitPath\Files.csv"
+    $failed=$false
+    try{[void](Resolve-KavoshReceipt $temp '')}catch{$failed=$true}
+    Confirm-Example $failed 'An inventory cannot authorize itself'
+    $proof=Save-KavoshReceipt $digest
+    foreach($answer in '1','D',''){$script:answers.Enqueue($answer)}
+    $plan=Read-CollectionPlan 3 256 90 -KitRoot $temp
+    Confirm-Example ($plan.Images -eq 'Deep' -and $plan.Pin -eq $digest -and !$script:answers.Count) 'Automatic receipt, no hash prompt'
+    Confirm-Example ((Get-VerifiedClam $temp '').Receipt -eq $digest) 'Full file verification with saved trust'
+    [IO.File]::AppendAllText("$kitPath\ClamAV\clamscan.exe",'modified')
+    $failed=$false
+    try{[void](Get-VerifiedClam $temp '')}catch{$failed=$true}
+    Confirm-Example $failed 'Modified engine blocked'
+    [IO.File]::AppendAllText("$kitPath\Files.csv",'modified')
+    foreach($answer in '1','D','B','invalid','D',''){$script:answers.Enqueue($answer)}
+    $plan=Read-CollectionPlan 30 512 3650 -ServerTool -KitRoot $temp
+    Confirm-Example ($plan.Images -eq 'SignDeep' -and $plan.Engine -eq 'Defender' -and !$plan.Pin) 'Changed inventory blocked, retry menu, preserve requested Defender'
     function Get-VerifiedClam($base,$pin){
         if($pin -ne 'test-only'){throw 'Unexpected kit.'}
         [pscustomobject]@{Exe="$temp\ClamAV\mock.exe";Stale=$false;Version='Simulated';PreparedUTC=$until}
