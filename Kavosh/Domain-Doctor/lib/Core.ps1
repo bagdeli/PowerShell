@@ -56,7 +56,7 @@ function New-DiagnosticState {
         Mode=$(if($ReplayPath){'Offline review'}else{'Live diagnosis'})
         System=[ordered]@{}
     }
-    foreach($key in 'Checks','Findings','Events','Actions','Stages','Controllers','Replication','DirectoryHealth','Accounts','Membership','Groups','Policies','Gpos','Targeting','Extensions','Drives','Changes','Interfaces','Volumes','Updates','ExpectedGroups','Certificates','SessionDrives','EventSummary','EventLogs','Services','Resources','Roles'){
+    foreach($key in 'Checks','Findings','Events','Actions','Stages','Controllers','Replication','DirectoryHealth','Accounts','Membership','Groups','Policies','Gpos','PolicyBreakdown','PolicyErrors','PolicyTrace','Targeting','Extensions','Drives','Changes','Interfaces','Volumes','Updates','ExpectedGroups','Certificates','SessionDrives','EventSummary','EventLogs','Services','Resources','Roles'){
         $script:Data[$key] = New-Object System.Collections.ArrayList
     }
     $script:DomainSets=@{}; $script:AdSids=@{}; $script:Accounts=@{}; $script:Token=@{}
@@ -123,11 +123,22 @@ function Read-SafeXml([string]$Path) {
 function Invoke-Utility([string]$Name,[string[]]$Arguments,[int]$Seconds=20) {
     $path=Join-Path ([Environment]::SystemDirectory) $Name
     if(-not (Test-Path -LiteralPath $path -PathType Leaf)){throw "$Name is unavailable."}
+    $workDir=$null
+    if($Name -eq 'gpresult.exe' -and $script:ReportDir){
+        $Arguments=@($Arguments)
+        for($i=1;$i -lt $Arguments.Count;$i++){
+            if($Arguments[$i-1] -in '/x','/h' -and [IO.Path]::GetDirectoryName($Arguments[$i]) -eq $script:ReportDir){
+                $workDir=$script:ReportDir
+                $Arguments[$i]=[IO.Path]::GetFileName($Arguments[$i])
+            }
+        }
+    }
     $pieces=foreach($part in $Arguments){
         if($part -match '["\r\n\x00]'){throw 'Invalid native argument.'}
         '"'+($part -replace '(\\+)$','$1$1')+'"'
     }
     $p=New-Object Diagnostics.Process
+    if($workDir){$p.StartInfo.WorkingDirectory=$workDir}
     $p.StartInfo.FileName=$path; $p.StartInfo.Arguments=$pieces -join ' '
     $p.StartInfo.UseShellExecute=$false; $p.StartInfo.CreateNoWindow=$true
     $p.StartInfo.RedirectStandardOutput=$true; $p.StartInfo.RedirectStandardError=$true

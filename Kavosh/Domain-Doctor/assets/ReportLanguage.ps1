@@ -51,7 +51,7 @@ function New-ArchiveSummary($Bundle,$ScanResult) {
     }
     if($ScanResult){
         $result=[Net.WebUtility]::HtmlEncode((Get-ReportState $ScanResult.State))
-        $caption=Select-Caption 'Offline process image scan' 'بررسی آفلاین فایل‌های پردازش'
+        $caption=if($ScanResult.Scanner -eq 'Windows Authenticode'){Select-Caption 'Image signature verification' 'بررسی امضای فایل‌های پردازش'}else{Select-Caption 'Offline process image scan' 'بررسی آفلاین فایل‌های پردازش'}
         [void]$b.Append("<p class='scan-link'><a href='#image-scan'>$caption · $result</a></p>")
     }
     return $b.ToString()

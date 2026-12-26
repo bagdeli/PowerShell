@@ -1,4 +1,4 @@
-# Kavosh Server Triage | KIRP 2.3.0
+# Kavosh Server Triage | KIRP 2.4.0
 Kavosh Etela'at Radin Parsian • Treat collected evidence as confidential.
 
 برای ثبت شواهد سرور، ابتدا بخش [پیش از اجرا](#before-running) را بخوانید. حالت پیش‌فرض فقط شواهد را جمع‌آوری می‌کند. برای تحلیل پروندهٔ موجود به [راهنمای تحلیل](AGENTS.md) مراجعه کنید.
@@ -148,3 +148,13 @@ Both profiles include current scheduled tasks and all named interactive accounts
 TaskEvents covers 4698–4702. Changes includes service installs, audit policy, lockouts and security group membership changes. Controls shows observed Defender, firewall and RDP settings. CheckPath highlights Temp, Downloads and AppData paths. CheckResult requests interpretation of a nonzero result outside 0x41300–0x41308. MissedRuns and InfoUnavailable indicate scheduling gaps and runtime query failures. A blank time may be unavailable or unscheduled. These indicators require verification. Keep raw task arguments private.
 
 Microsoft references include [4624](https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4624), [4625](https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4625), [task auditing](https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/audit-other-object-access-events) and [scheduler status codes](https://learn.microsoft.com/en-us/windows/win32/taskschd/task-scheduler-error-and-success-constants).
+
+## بررسی امضای پردازش‌ها از خط فرمان
+
+در منوی Process images، گزینهٔ S فایل‌های اجرایی و M فایل‌های اجرایی و ماژول‌های قابل مشاهده را با Windows Authenticode بررسی می‌کند. در PowerShell از -ImageScan SignQuick یا -ImageScan SignDeep استفاده کنید. در این دو حالت رسید ClamAV لازم نیست. ویندوز ممکن است برای بررسی گواهی به شبکه مراجعه کند. هیچ فایل یا هشی به VirusTotal ارسال نمی‌شود. نتیجهٔ امضا به فایل روی دیسک مربوط است. امضای معتبر، نبود بدافزار یا سلامت حافظه را اثبات نمی‌کند. فایل بدون امضا را بدون بررسی منبع، نسخه و هش بدافزار اعلام نکنید.
+
+در جدول امضا هر مسیر یک بار می‌آید. ProcessImages.csv ارتباط PID با مسیر، SHA256، ناشر و علت خطا را نگه می‌دارد. Unconfirmed تعداد ارتباط‌های فاقد تأیید است و شامل مسیرهای غیرقابل‌خواندن می‌شود. در حالت Deep یک فایل ممکن است به چند پردازش مرتبط باشد.
+
+برای بررسی دستی، Update.cmd گزینهٔ ۳ را روی ایستگاه مورد اعتماد اجرا کنید و پوشهٔ Optional را همراه نسخهٔ مربوط نگه دارید. گزینهٔ ۶ یا P در منوی گردآوری Process Explorer را باز می‌کند. گزینهٔ Options > Verify Image Signatures و ستون Verified Signer را بررسی کنید. نتیجهٔ این پنجره وارد گزارش نمی‌شود. برای اسکن آنتی‌ویروس آفلاین، Q یا D به کیت و رسید مستقل نیاز دارد.
+
+Use -ImageScan SignQuick or SignDeep for Windows signature checks. P opens the optional Microsoft GUI. Q and D use ClamAV. Keep Optional and all evidence private.

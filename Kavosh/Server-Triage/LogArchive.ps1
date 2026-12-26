@@ -54,15 +54,21 @@ function Read-CollectionPlan([int]$DefaultDays,[int]$Budget,[int]$MaxDays,[switc
             $engine=if($name -eq 'C'){'ClamAV'}elseif($name -eq 'B'){'Both'}else{'Defender'}
         }
     }
-    $im=Read-Host 'Offline process image scan: Q executables, D executables and loaded modules, N skip [N]'
-    if($im -notin '','N','Q','D'){throw 'Invalid image scan selection.'}
+    $im=Read-Host 'Process images: S signature CLI, M signatures + modules, P Microsoft Process Explorer (manual signatures), Q ClamAV files, D ClamAV files + modules, N skip [N]'
+    if($im -notin '','N','Q','D','P','S','M'){throw 'Invalid image scan selection.'}
     if($im -in 'Q','D'){$images=if($im -eq 'Q'){'Quick'}else{'Deep'}}
-    if($engine -in 'Both','ClamAV' -or $images -ne 'Off'){
+    if($im -eq 'P'){Write-Host 'Manual Process Explorer review after confirmation. Requires Update.cmd option 3. No ClamAV receipt needed for this review.'}
+    if($im -in 'S','M'){$images=if($im -eq 'S'){'SignQuick'}else{'SignDeep'}}
+    if($engine -in 'Both','ClamAV' -or $images -in 'Quick','Deep'){
         $pin=Read-Host 'Paste the trusted SHA-256 of Offline\Files.csv from your separate receipt'
         if($pin -notmatch '^[a-f0-9]{64}$'){throw 'Expected a separate SHA-256 receipt.'}
     }
-    Write-Host "$profile | $days day(s) | overrides [$hours] | ZIP limit $Budget MiB | extra scan $mode $engine | process images $images"
+    Write-Host "$profile | $days day(s) | overrides [$hours] | ZIP limit $Budget MiB | extra scan $mode $engine | process images $images | manual Process Explorer $($im -eq 'P')"
     if((Read-Host 'Proceed on this authorized host? [Y/n]') -notin '','Y'){return}
+    if($im -eq 'P'){
+        try{& "$PSScriptRoot\Update-Kavosh.ps1" -Action OpenProcessExplorer}
+        catch{Write-Warning "Process Explorer not opened. $($_.Exception.Message)"}
+    }
     [pscustomobject]@{Profile=$profile;Days=$days;Budget=$Budget;Hours=$hours;Mode=$mode;Engine=$engine;Pin=$pin;Images=$images}
 }
 # Windows event archive shared by both Kavosh tools. Private staging files only.

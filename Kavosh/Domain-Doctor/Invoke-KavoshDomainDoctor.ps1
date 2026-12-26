@@ -24,7 +24,7 @@ param(
     [ValidateSet('Quick','Deep')][string]$Profile='Deep',
     [ValidateRange(16,32768)][int]$LogBudgetMB=256,
     [ValidatePattern('^[^"\r\n]*$')][string]$ChannelHours='',
-    [ValidateSet('Off','Quick','Deep')][string]$ImageScan='Off',
+    [ValidateSet('Off','Quick','Deep','SignQuick','SignDeep')][string]$ImageScan='Off',
     [switch]$Interactive,
     [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$OfflineHash,
     [ValidateRange(1,90)][int]$EventDays=3,
@@ -40,7 +40,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 $script:ToolRoot=$PSScriptRoot
-$ToolVersion='3.2.0'
+$ToolVersion='3.3.0'
 $Company="Kavosh Etela'at Radin Parsian"
 $CompanyUrl='https://kavosh.info'
 $CompanyMail='info@kavosh.info'
@@ -66,7 +66,7 @@ function Invoke-Diagnosis {
             Invoke-Stage 'Native log archive' {
                 Start-LogArchive (Join-Path $script:ReportDir 'LogArchive') $collectEnd.AddDays(-$EventDays) $collectEnd $LogBudgetMB $ChannelHours $Profile
                 $primary='Security','System','Application','Microsoft-Windows-GroupPolicy/Operational','Microsoft-Windows-SMBClient/Connectivity','Microsoft-Windows-User Profile Service/Operational','Microsoft-Windows-WindowsUpdateClient/Operational','Microsoft-Windows-DNS-Client/Operational','Microsoft-Windows-TaskScheduler/Operational','Microsoft-Windows-User Device Registration/Admin'
-                Export-LocalEventArchive $primary {param($file,$logName) Save-AuditRows $file $logName}
+                Export-LocalEventArchive $primary {param($file,$logName) Read-PolicyTrace $file $logName; Save-AuditRows $file $logName}
             }
             $script:ComputerSystem=$null
             $script:Data.System['Computer']=$env:COMPUTERNAME
@@ -121,14 +121,15 @@ function Invoke-Diagnosis {
             }
             Invoke-Stage 'Windows event channels' {Read-LocalEvents}
             if($ImageScan -ne 'Off'){
-                Invoke-Stage 'Offline process image scan' {
+                Invoke-Stage 'Process image inspection' {
                     $script:Data['ImageScan']=Invoke-ImageAudit $script:ToolRoot (Join-Path $script:ReportDir 'Images') $ImageScan $OfflineHash
                     $state=switch($script:Data.ImageScan.State){'OK'{'PASS'} 'REVIEW'{'FAIL'} default{'UNKNOWN'}}
-                    Add-Check 'Images' 'Offline ClamAV' $state "$($script:Data.ImageScan.State) / $($script:Data.ImageScan.Targets) targets. See Images folder."
+                    Add-Check 'Images' $script:Data.ImageScan.Scanner $state "$($script:Data.ImageScan.State) / $($script:Data.ImageScan.Targets) targets. See Images folder."
                     if($state -eq 'FAIL'){Add-Finding Critical IMAGE_REVIEW 'Process image scan requires review' 'See Images/ProcessImages.csv and both engine logs.' 'Confirm file identity, scan coverage and engine results before acting.'}
                 }
             }
         }
+        Invoke-Stage 'Policy failure details' {Resolve-PolicyErrors}
         Invoke-Stage 'Event interpretation' {Summarize-Events}
         if($CompareWith){Invoke-Stage 'Baseline changes' {Get-HistoricalDelta $CompareWith}}
     } finally {
@@ -160,7 +161,7 @@ function Invoke-Diagnosis {
 if($env:OS -ne 'Windows_NT'){throw 'This tool requires Windows.'}
 if($ReplayPath){
     $ReplayPath=(Resolve-Path -LiteralPath $ReplayPath).ProviderPath
-    if(-not (Test-Path -LiteralPath (Join-Path $ReplayPath 'findings.json')) -and -not (Test-Path -LiteralPath (Join-Path $ReplayPath 'gpresult.xml')) -and -not (Test-Path -LiteralPath (Join-Path $ReplayPath 'gpresult-computer.xml'))){throw 'Select a report folder with findings.json or a gpresult XML file.'}
+    if(-not (Test-Path -LiteralPath (Join-Path $ReplayPath 'findings.json')) -and -not (Test-Path -LiteralPath (Join-Path $ReplayPath 'gpresult.xml')) -and -not (Test-Path -LiteralPath (Join-Path $ReplayPath 'gpresult-user.xml')) -and -not (Test-Path -LiteralPath (Join-Path $ReplayPath 'gpresult-computer.xml'))){throw 'Select a report folder with findings.json or a gpresult XML file.'}
     $NoMenu=$true; $NoPrompt=$true
 }
 Write-Host "Kavosh Domain Doctor $ToolVersion | $Company" -ForegroundColor Cyan

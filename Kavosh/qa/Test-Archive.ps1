@@ -119,6 +119,9 @@ try{
     foreach($answer in '1','N','Y'){$script:answers.Enqueue($answer)}
     $plan=Read-CollectionPlan 3 256 90
     Confirm-Example ($plan.Profile -eq 'Quick' -and $plan.Days -eq 1 -and $plan.Images -eq 'Off') 'quick domain default'
+    foreach($answer in '1','S','Y'){$script:answers.Enqueue($answer)}
+    $plan=Read-CollectionPlan 3 256 90
+    Confirm-Example ($plan.Images -eq 'SignQuick' -and !$plan.Pin) 'Signature mode without ClamAV'
     foreach($part in 'Server-Triage\Collect.ps1','Domain-Doctor\Invoke-KavoshDomainDoctor.ps1'){
         $source=Get-Content -LiteralPath (Join-Path $root $part) -Encoding UTF8 -Raw
         $ast=[Management.Automation.Language.Parser]::ParseInput($source,[ref]$null,[ref]$null)
@@ -152,6 +155,9 @@ try{
         $ans=Invoke-ImageAudit $temp "$temp\Images" Deep 'test-only'
         Confirm-Example ($ans.State -eq $case[2]) "process assessment $($case[2]) $($ans.Detail)"
     }
+    function Get-AuthenticodeSignature($LiteralPath){[pscustomobject]@{Status='Valid';SignerCertificate=@{Subject='Example signer'}}}
+    $ans=Invoke-ImageAudit $temp "$temp\Signs" SignQuick ''
+    Confirm-Example ($ans.State -eq 'OK' -and $ans.Signatures[0].Issuer -eq 'Example signer') 'Signature output and hash verification'
     Write-Output "PASS $count archive and audit checks on PowerShell $($PSVersionTable.PSVersion)"
 }finally{
     $own=Get-Item -LiteralPath $temp -Force

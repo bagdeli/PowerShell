@@ -4,7 +4,7 @@
 param([string]$ExampleFolder,[string]$ExistingCapture)
 $ErrorActionPreference='Stop'
 $ToolRoot=Split-Path -Parent $PSScriptRoot
-$ToolVersion='3.2.0'; $Company="Kavosh Etela'at Radin Parsian";$CompanyUrl='https://kavosh.info';$CompanyMail='info@kavosh.info'
+$ToolVersion='3.3.0'; $Company="Kavosh Etela'at Radin Parsian";$CompanyUrl='https://kavosh.info';$CompanyMail='info@kavosh.info'
 $ReplayPath='offline';$NoPrompt=$true;$MaxReplicationMinutes=240;$TimeoutSeconds=15
 $work=Join-Path ([IO.Path]::GetTempPath()) ('KavoshDoctorTests_'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($work)
@@ -271,6 +271,11 @@ Summarize-Replication $set
 Add-Row Events ([ordered]@{Source='Microsoft-Windows-GroupPolicy';Id=1085;Time='2026-12-01 09:00:00Z';Message='Windows failed to apply the Group Policy Registry settings.'})
 Summarize-Events
 Assert-Evidence ('EVENT_1085' -in $Data.Findings.Code) 'Detect extension processing failure'
+foreach($evt in 4016,7016){
+    Add-Row PolicyTrace ([ordered]@{UTC='2026-12-01 09:00:00Z';Channel='Microsoft-Windows-GroupPolicy/Operational';RecordID=$evt;EventID=$evt;Level=if($evt -eq 4016){4}else{2};Activity='cycle-example';Extension='Group Policy Registry';GPO='Example registry';Guid='';Item='Example setting';Path='';Code=if($evt -eq 7016){183};Message='Example event'})
+}
+Resolve-PolicyErrors
+Assert-Evidence ($Data.PolicyErrors.Count -eq 1 -and $Data.PolicyErrors[0].Records -eq 2 -and $Data.PolicyBreakdown[0].Code -eq 183 -and $Data.PolicyErrors[0].NextStep -like 'Already exists*') 'Processing cycle includes success context without counting it as failure'
 $script:ReportDir=Join-Path $work 'simulated'
 [void][IO.Directory]::CreateDirectory($script:ReportDir)
 Export-Report

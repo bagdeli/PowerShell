@@ -67,9 +67,45 @@ function Get-ProcessFiles([string]$Depth) {
         }
     }
 }
+function Invoke-SignatureReview($Inventory,$Destination,$Depth){
+    $index=@{}
+    foreach($row in $Inventory){
+        if(!$row.SHA256){continue}
+        if(!$index.ContainsKey($row.Path)){
+            $publisher='';$detail='';$result='Unavailable'
+            try{
+                $signed=Get-AuthenticodeSignature -LiteralPath $row.Path -ErrorAction Stop
+                if((Get-LogFileHash $row.Path) -ne $row.SHA256){throw 'File changed during verification.'}
+                $publisher=$signed.SignerCertificate.Subject
+                $result=[string]$signed.Status
+                $detail=$signed.StatusMessage
+            }catch{$detail=$_.Exception.Message}
+            $index[$row.Path]=[pscustomobject]@{Path=$row.Path;Result=$result;Issuer=$publisher;SHA256=$row.SHA256;Detail=$detail}
+        }
+        $entry=$index[$row.Path]
+        $row.Result=$entry.Result
+        $row.Detail=$entry.Detail
+        $row | Add-Member NoteProperty Signer $entry.Issuer
+    }
+    $rows=@($index.Values | Sort-Object Result,Path)
+    $Inventory | Select-Object ProcessID,Process,StartUTC,Type,Path,SHA256,Result,Signer,Detail | Export-Csv -LiteralPath (Join-Path $Destination 'ProcessImages.csv') -NoTypeInformation -Encoding UTF8
+    $unknown=@($Inventory | Where-Object Result -ne 'Valid').Count
+    $summary=[pscustomobject]@{
+        Depth=$Depth;Targets=$rows.Count;Associations=$Inventory.Count;Unconfirmed=$unknown;Scanner='Windows Authenticode'
+        State=if(!$rows.Count){'ERROR'}elseif($unknown){'PARTIAL'}else{'OK'}
+        Detail='On-disk signatures only. Unconfirmed counts associations without valid signatures, including inaccessible files. See ProcessImages.csv.'
+        Signatures=$rows
+    }
+    $summary | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $Destination 'Summary.json') -Encoding UTF8
+    return $summary
+}
 function Invoke-ImageAudit([string]$BaseDir,[string]$Destination,[string]$Depth,[string]$Receipt) {
     $ErrorActionPreference='Stop'
     [void][IO.Directory]::CreateDirectory($Destination)
+    if($Depth -in 'SignQuick','SignDeep'){
+        $inventory=@(Get-ProcessFiles ($Depth.Substring(4)))
+        return Invoke-SignatureReview $inventory $Destination $Depth
+    }
     $inventory=@(Get-ProcessFiles $Depth)
     $files=@($inventory|Where-Object SHA256|ForEach-Object Path|Sort-Object -Unique)
     $text=Join-Path $Destination 'Targets.txt'

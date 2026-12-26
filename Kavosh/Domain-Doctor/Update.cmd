@@ -7,10 +7,12 @@ echo 2. Prepare or refresh ClamAV on a clean connected workstation
 echo 3. Get Microsoft Process Explorer x64 and its license
 echo 4. Install optional RSAT through Windows servicing
 echo 5. Show prerequisites
+echo 6. Open Microsoft Process Explorer for image signature review
 echo Q. Exit
-"%SystemRoot%\System32\choice.exe" /C 12345Q /N /M "Choose [1-5/Q] "
-if errorlevel 7 goto failed
-if errorlevel 6 exit /b 0
+"%SystemRoot%\System32\choice.exe" /C 123456Q /N /M "Choose [1-6/Q] "
+if errorlevel 8 goto failed
+if errorlevel 7 exit /b 0
+if errorlevel 6 (set "TASK=OpenProcessExplorer" & goto perform)
 if errorlevel 5 (set "TASK=ShowPrerequisites") else if errorlevel 4 (set "TASK=RSAT") else if errorlevel 3 (set "TASK=ProcessExplorer") else if errorlevel 2 (set "TASK=ClamAV") else if errorlevel 1 (goto release) else (exit /b 0)
 if /I "%TASK%"=="ShowPrerequisites" goto perform
 "%SystemRoot%\System32\choice.exe" /C YN /N /M "Proceed with %TASK% on this machine? [Y/N] "

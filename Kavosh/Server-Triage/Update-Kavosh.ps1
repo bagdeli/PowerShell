@@ -2,7 +2,7 @@
 # MIT | Kavosh. Use only on a trusted maintenance workstation.
 [CmdletBinding(SupportsShouldProcess=$true)]
 param(
-    [ValidateSet('Check','Install','Prerequisites','ShowPrerequisites','ClamAV','Defender','RSAT','ProcessExplorer')]
+    [ValidateSet('Check','Install','Prerequisites','ShowPrerequisites','ClamAV','Defender','RSAT','ProcessExplorer','OpenProcessExplorer')]
     [string]$Action='Check',
     [string]$OutputRoot,
     [switch]$FreshCopy,
@@ -173,6 +173,29 @@ if($tool.Id -cnotin 'KIRP','DomainDoctor' -or $tool.Version -cnotmatch '^\d+\.\d
 if(($FreshCopy -or $OutputRoot) -and $Action -ne 'Install'){throw 'OutputRoot and FreshCopy apply to Install only.'}
 if($ExpectedSha256 -and $Action -notin 'Install','Check','ClamAV','ProcessExplorer'){throw 'Digest pin not supported for this action.'}
 switch($Action){
+    'OpenProcessExplorer' {
+        if(!$PSCmdlet.ShouldProcess('Process Explorer','Open local Microsoft image signature review')){return}
+        $dir=Join-Path $baseDir 'Optional'
+        $pkg=Get-ChildItem -LiteralPath $dir -Directory -Filter 'ProcessExplorer-*' -ErrorAction SilentlyContinue |
+            Where-Object {$_.Name -match '^ProcessExplorer-\d+(\.\d+){1,3}-[0-9A-F]{12}$'} |
+            Sort-Object {[version]($_.Name.Split('-')[1])} -Descending | Select-Object -First 1
+        if(!$pkg){throw 'Use Update.cmd option 3 on a trusted workstation first. Copy the complete Optional folder.'}
+        $exe=Join-Path $pkg.FullName 'procexp64.exe'
+        $file=Get-Item -LiteralPath $exe -Force
+        foreach($p in $file,$pkg,$pkg.Parent){
+            if($p.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Unexpected link in Process Explorer path.'}
+        }
+        $sig=Get-AuthenticodeSignature -LiteralPath $exe
+        if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation,' -or
+           $file.VersionInfo.ProductName -ne 'Process Explorer' -or !(Test-Path -LiteralPath (Join-Path $pkg.FullName "Eula.txt") -PathType Leaf) -or
+           $pkg.Name -ne ('ProcessExplorer-'+$file.VersionInfo.ProductVersion+'-'+(Get-FileHash -LiteralPath $exe).Hash.Substring(0,12))){throw 'Process Explorer validation failed.'}
+        $prefs=Get-ItemProperty 'HKCU:\Software\Sysinternals\Process Explorer' -ErrorAction SilentlyContinue
+        if($prefs.VirusTotalCheck -or $prefs.VirusTotalSubmitUnknown){throw 'VirusTotal is enabled. Disable external checks before using this local review.'}
+        Write-Host 'Process Explorer > Options > Verify Image Signatures. View > Select Columns > Process Image > Verified Signer.'
+        Write-Host 'Manual review only. No verdict is imported. Leave VirusTotal off. Windows may contact certificate services.'
+        Start-Process -FilePath $exe -WorkingDirectory $pkg.FullName
+        return
+    }
     'ProcessExplorer' {
         if($PSCmdlet.ShouldProcess('Local Optional directory','Download and verify Microsoft Process Explorer x64 and its license')){Save-KavoshProcessExplorer}
         return

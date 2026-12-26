@@ -1,4 +1,4 @@
-# Kavosh Domain Doctor 3.2.0
+# Kavosh Domain Doctor 3.3.0
 
 **Kavosh Etela'at Radin Parsian**
 https://kavosh.info · info@kavosh.info
@@ -194,3 +194,21 @@ No Pester or other test module is required. The tests use protocol-shaped input,
 - [Microsoft DFSR and SYSVOL](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-missing-sysvol-and-netlogon-shares)
 - [Paessler PRTG AD replication errors](https://www.paessler.com/manuals/prtg/active_directory_replication_errors_sensor)
 - [ManageEngine ADAudit Plus replication history](https://www.manageengine.com/products/active-directory-audit/active-directory-replication-status-tool.html)
+
+## بررسی امضای پردازش‌ها از خط فرمان
+
+در منوی Process images، گزینهٔ S فایل‌های اجرایی و M فایل‌های اجرایی و ماژول‌های قابل مشاهده را با Windows Authenticode بررسی می‌کند. در PowerShell از -ImageScan SignQuick یا -ImageScan SignDeep استفاده کنید. در این دو حالت رسید ClamAV لازم نیست. ویندوز ممکن است برای بررسی گواهی به شبکه مراجعه کند. هیچ فایل یا هشی به VirusTotal ارسال نمی‌شود. نتیجهٔ امضا به فایل روی دیسک مربوط است. امضای معتبر، نبود بدافزار یا سلامت حافظه را اثبات نمی‌کند. فایل بدون امضا را بدون بررسی منبع، نسخه و هش بدافزار اعلام نکنید.
+
+در جدول امضا هر مسیر یک بار می‌آید. ProcessImages.csv ارتباط PID با مسیر، SHA256، ناشر و علت خطا را نگه می‌دارد. Unconfirmed تعداد ارتباط‌های فاقد تأیید است و شامل مسیرهای غیرقابل‌خواندن می‌شود. در حالت Deep یک فایل ممکن است به چند پردازش مرتبط باشد.
+
+برای بررسی دستی، Update.cmd گزینهٔ ۳ را روی ایستگاه مورد اعتماد اجرا کنید و پوشهٔ Optional را همراه نسخهٔ مربوط نگه دارید. گزینهٔ ۶ یا P در منوی گردآوری Process Explorer را باز می‌کند. گزینهٔ Options > Verify Image Signatures و ستون Verified Signer را بررسی کنید. نتیجهٔ این پنجره وارد گزارش نمی‌شود. برای اسکن آنتی‌ویروس آفلاین، Q یا D به کیت و رسید مستقل نیاز دارد.
+
+Use -ImageScan SignQuick or SignDeep for Windows signature checks. P opens the optional Microsoft GUI. Q and D use ClamAV. Keep Optional and all evidence private.
+
+## بررسی علت خطای GPO
+
+در PolicyBreakdown افزونه، کد و آخرین رکورد را پیدا کنید. برای هر مورد در PolicyErrors منبع، هویت دامنهٔ بررسی، مسیر و نام آیتم را در صورت وجود بخوانید. همهٔ رکوردهای ذخیره‌شدهٔ GroupPolicy/Operational و رکوردهای مرتبط System و Application در tables/PolicyTrace.csv استخراج می‌شوند. در HTML تا ۱۰۰ ردیف تاریخچه نمایش داده می‌شود. با Activity یکسان چرخه را دنبال کنید. سقف ZIP، بازه، سطح دسترسی و وضعیت آرشیو را گزارش کنید. اگر آرشیو ناقص است از جدول Events هم کمک بگیرید.
+
+نتیجهٔ gpresult را برای کاربر و رایانه جدا بخوانید. زمان RSoP ممکن است با رخداد متفاوت باشد. خطای افزونه به‌تنهایی نام GPO را ثابت نمی‌کند. از روی شباهت نام، زمان یا وجود یک GPO فعال، تقصیر را به آن نسبت ندهید. کد ۱۸۳ وجود قبلی شیء را نشان می‌دهد. عملیات Create، شرایط هدف‌گیری، تداخل آیتم‌ها و وضعیت فعلی را بررسی کنید. بدون تأیید علت، سیاست یا شیء موجود را حذف نکنید. برای بررسی مجدد از ReplayPath روی همان پوشه استفاده کنید. گزارش قدیمی بدون PolicyTrace به بررسی دوبارهٔ لاگ اصلی نیاز دارد.
+
+The native XML scopes are identity checked. Extension errors and preference item failures are separate. Review PolicyErrors.csv and correlate Activity with PolicyTrace.csv and retained EVTX. No automatic policy refresh or repair.
