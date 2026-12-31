@@ -1,11 +1,20 @@
 #requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-5.0.0"
+$root="$Build\KavoshSuite-5.0.1"
 . "$root\Modules\Suite.ps1"
 $exe=(Get-Process -Id $PID).Path
 $count=0
 function Confirm-Suite($value,$label){if(!$value){throw "Suite test failed $label"};$script:count++}
+$samples=@(foreach($service in 'Running','Stopped','Unknown'){[pscustomobject]@{Name='<test>';State=$service;StartMode='Manual'}})
+$fixture=@{Summary=@{ProtectionEvidence=@{Services=$samples}};Rows=@{};Totals=@{}}
+foreach($fa in $true,$false){
+ $sample=(Format-CaseEvidence $fixture $fa $true) -join ''
+ foreach($tone in 'good','bad','warn'){
+  Confirm-Suite ($sample -match "class='pill $tone'>[^<]+<bdi>1</bdi>") "service totals $tone"
+ }
+ Confirm-Suite ($sample.Contains("href='#view-evidence-1-2'") -and $sample.Contains("id='view-evidence-1-2'") -and !$sample.Contains('<test>')) 'row navigation and safe text'
+}
 foreach($test in @(@(1,'10.0','Host',$true),@(1,'6.3','Host',$false),@(3,'6.2','Host',$true),@(2,'10.0','Combined',$true),@(3,'6.3','Combined',$false),@(0,'10.0','Host',$false))){
  $ok=$true
  try{Assert-SuitePlatform @{ProductType=$test[0];Version=$test[1]} $test[2]}catch{$ok=$false}

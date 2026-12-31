@@ -1,6 +1,6 @@
 ﻿param($Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-5.0.0"
+$root="$Build\KavoshSuite-5.0.1"
 . "$root\Modules\DirectoryHealth.ps1"
 . "$root\Modules\Menu.ps1"
 if(!(Get-KavoshRoutes Home|Where-Object Action -eq ActiveDirectory)){throw 'Missing route'}

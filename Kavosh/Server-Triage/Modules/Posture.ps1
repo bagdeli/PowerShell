@@ -184,14 +184,23 @@ function Save-ComplianceReport($Folder,$Rows,$Products,$Profile,$Network){
    $columns='دامنهٔ بررسی|کنترل|مقدار مشاهده‌شده|مرجع پیشنهادی|وضعیت'
   }
   $head='<th>'+($columns.Replace('|','</th><th>'))+'</th>'
+  $summaryBadges=foreach($state in 'Review','Unknown','Pass'){
+   $hits=@($Rows|Where-Object State -eq $state).Count
+   if(!$hits){continue}
+   $caption=if($fa){@{Review='مغایرت با مرجع';Unknown='نامشخص';Pass='مطابق مرجع'}[$state]}else{$state}
+   "<a class='$state' href='#first-$state'>$caption <bdi>$hits</bdi></a>"
+  }
+  $seen=@{}
   $body=foreach($r in $Rows){
-   "<tr class='$($r.State)'><td>$(enc $r.Scope)</td><td>$(enc $r.Check)</td><td>$(enc $r.Observed)</td><td>$(enc $r.Expected)</td><td>$(enc $r.State)</td></tr>"
+   $anchor=''
+   if(!$seen[$r.State]){$anchor=" id='first-$(enc $r.State)'";$seen[$r.State]=$true}
+   "<tr$anchor class='$(enc $r.State)'><td>$(enc $r.Scope)</td><td>$(enc $r.Check)</td><td>$(enc $r.Observed)</td><td>$(enc $r.Expected)</td><td>$(enc $r.State)</td></tr>"
   }
   $cards=foreach($a in $Products){"<article><b>$(enc $a.Product) · $(enc $a.Version)</b><br>$(enc $a.Evidence) · $(enc $a.Service) $(enc $a.State) · Real-time $(enc $a.RealTime) · $(enc $a.Health)<br>Definitions $(enc $a.Definitions) · $(enc $a.AgeHours) h</article>"}
   @"
 <!doctype html><html lang="$lang" dir="$dir"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'"><title>$title</title>
-<style>body{background:#eff4f7;color:#183448;font:16px/1.8 Tahoma,Arial;margin:3% auto;width:94%;max-width:1260px}header,article{padding:20px;background:white;border-radius:14px;margin:12px 0}header,th{background:#10364d;color:white}article,td{direction:ltr;text-align:left;overflow-wrap:anywhere}div{overflow:auto}table{width:100%;border-collapse:collapse;background:white}td,th{padding:12px;border-bottom:1px solid #d2dfe7;min-width:115px}.Review{background:#ffe1cf}.Unknown{background:#fff4cc}.Pass td:last-child{color:#006854;font-weight:700}</style>
-<header>KAVOSH · $(enc $data.Computer) · $Profile · $(enc $data.UTC)<h1>$title</h1>Review $review · Unknown $gaps · $status</header><p>$notice</p><div><table><thead><tr>$head</tr></thead><tbody>$($body -join '')</tbody></table></div><h2>Endpoint protection</h2>$($cards -join '')</html>
+<style>body{background:#eff4f7;color:#183448;font:16px/1.8 Tahoma,Arial;margin:3% auto;width:94%;max-width:1260px}header,article{padding:20px;background:white;border-radius:14px;margin:12px 0}header,th{background:#10364d;color:white}article,td{direction:ltr;text-align:left;overflow-wrap:anywhere}div{overflow:auto}table{width:100%;border-collapse:collapse;background:white}td,th{padding:12px;border-bottom:1px solid #d2dfe7;min-width:115px}header a{display:inline-block;padding:4px 12px;margin:4px;border-radius:10px;font-weight:bold}header .Pass{background:#d9f6e8;color:#006243}.Review{background:#ffe3e6;color:#9a1324}.Unknown{color:#784700}tr:target{outline:3px solid #1464a3;outline-offset:-3px}.Unknown{background:#fff4cc}.Pass td:last-child{color:#006854;font-weight:700}</style>
+<header>KAVOSH · $(enc $data.Computer) · $Profile · $(enc $data.UTC)<h1>$title</h1>$($summaryBadges -join ' ') · $status</header><p>$notice</p><div><table><thead><tr>$head</tr></thead><tbody>$($body -join '')</tbody></table></div><h2>Endpoint protection</h2>$($cards -join '')</html>
 "@|Set-Content -LiteralPath "$Folder\Compliance.$lang.html" -Encoding UTF8
  }
  Write-Host "Compliance | $status | Review $review | Unknown $gaps"

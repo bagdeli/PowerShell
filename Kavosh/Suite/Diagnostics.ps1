@@ -80,7 +80,7 @@ function Write-RunEvent($State,$Step,$Issue=$null,[long]$Ms=-1,[int]$Code=-999,[
    if($err -is [ComponentModel.Win32Exception]){$line+=" win32=$($err.NativeErrorCode)"}
   }
   if($Step -eq 'Run' -and $State -eq 'START'){
-   $line+=" | suite=5.0.0 ps=$($PSVersionTable.PSVersion) os=$([Environment]::OSVersion.Version) bits=$([IntPtr]::Size*8) started=$([Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().Ticks)"
+   $line+=" | suite=5.0.1 ps=$($PSVersionTable.PSVersion) os=$([Environment]::OSVersion.Version) bits=$([IntPtr]::Size*8) started=$([Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().Ticks)"
   }
   if($Step -eq 'Plan' -and $Profile -in 'Quick','Deep' -and $Mode -in 'Evidence','Quick','Deep' -and $Engine -in 'Auto','ClamAV','Both','Defender' -and $ImageScan -in 'Off','SignQuick','SignDeep','Quick','Deep'){
    $line+=" | profile=$Profile days=$([int]$Days) budgetMiB=$([int]$LogBudgetMB) overrides=$([bool]$ChannelHours) mode=$Mode engine=$Engine images=$ImageScan onlineUpdates=$([bool]$OnlineUpdates)"
