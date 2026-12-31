@@ -55,3 +55,7 @@ Reports/
 *.mdb
 KavoshDhcpMigration-*/
 Report/
+
+*.msu
+OfflineUpdatePack/
+UpdateRequest.json

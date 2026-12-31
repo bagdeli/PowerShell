@@ -461,6 +461,13 @@ function Save-SecurityCatalog($Root){
   if($old.Marker -ceq $before -and (Get-FileHash -LiteralPath $cab).Hash -eq $old.SHA256){
    $sign=Get-AuthenticodeSignature -LiteralPath $cab
    if($sign.Status -eq 'Valid' -and $sign.SignerCertificate.Subject -match 'O=Microsoft Corporation,'){
+    if([datetimeoffset]$old.RetrievedUtc -gt [datetimeoffset]::UtcNow){throw 'Catalog retrieval time is in the future. Check the clock.'}
+    $old|Add-Member NoteProperty LastVerifiedUtc ([datetime]::UtcNow.ToString('o')) -Force
+    $refresh="$temp.json"
+    try{
+     [io.file]::WriteAllText($refresh,($old|ConvertTo-Json))
+     [io.file]::Replace($refresh,$record,"$refresh.old")
+    }finally{foreach($path in $refresh,"$refresh.old"){if([io.file]::Exists($path)){[io.file]::Delete($path)}}}
     Write-RunEvent SKIP Catalog
     Write-Host "Microsoft catalog matches. Reusing verified $cab"
     return
@@ -478,7 +485,7 @@ function Save-SecurityCatalog($Root){
   $marker=if($before -and $before -ceq $after){$before}
   if($marker -and (Get-Item -LiteralPath $temp).Length -ne [long]($marker.Split('|')[-1])){throw 'Catalog length mismatch.'}
   $hash=(Get-FileHash -LiteralPath $temp).Hash
-  $data=[ordered]@{Source=$url;RetrievedUtc=[datetime]::UtcNow.ToString('o');Marker=$marker;SHA256=$hash;Signer=$sign.SignerCertificate.Subject}
+  $data=[ordered]@{Source=$url;RetrievedUtc=[datetime]::UtcNow.ToString('o');LastVerifiedUtc=[datetime]::UtcNow.ToString('o');Marker=$marker;SHA256=$hash;Signer=$sign.SignerCertificate.Subject}
   [io.file]::WriteAllText("$temp.json",($data|ConvertTo-Json))
   foreach($suffix in '', '.json'){
    if([io.file]::Exists($cab+$suffix)){[io.file]::Replace($temp+$suffix,$cab+$suffix,($temp+$suffix+'.previous'))}

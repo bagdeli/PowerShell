@@ -6,7 +6,7 @@ function Test-ReportDirectory([string]$Path){
  }
  return $true
 }
-function New-ReportFolder($Root,[ValidateSet('Windows','Combined','Domain','Offline','Forensics','Certificates','VMware','Readiness','Tools','VMwareTools','Updates','Patches','DHCP')]$Group,[string]$Id,[switch]$Reserve){
+function New-ReportFolder($Root,[ValidateSet('Windows','Combined','Domain','Offline','Forensics','Certificates','VMware','Readiness','Tools','VMwareTools','Updates','Patches','Dashboard','Health','Pack','VerifyPack','DHCP')]$Group,[string]$Id,[switch]$Reserve){
  if(!$Id){$Id=[datetime]::UtcNow.ToString('yyyyMMdd-HHmmss')+'-'+[guid]::NewGuid().ToString('N').Substring(0,10)}
  if($Id -notmatch '^([a-f0-9]{32}|\d{8}-\d{6}-[a-f0-9]{10})$'){throw 'Invalid report ID.'}
  if(!(Test-ReportDirectory $Root)){throw 'Use a writable private application folder on a local fixed drive without links.'}
@@ -51,11 +51,12 @@ function Show-ReportFolder($Folder,[switch]$Incomplete,[switch]$NoOpen){
   if(!$NoOpen){Open-ReportDirectory $Folder}
  }catch{Write-Host "Could not open the folder. Use File Explorer: $Folder" -ForegroundColor Yellow}
 }
-function Get-ReportHistory($Root){
+function Get-ReportHistory($Root,[switch]$All){
  $parent="$Root\Report"
 
  if(!(Test-ReportDirectory $parent)){return}
  $rows=@(foreach($category in Get-ChildItem -LiteralPath $parent -Directory -ErrorAction SilentlyContinue){
+  if($category.Name -eq 'Dashboard'){continue}
   if(!(Test-ReportDirectory $category.FullName)){continue}
   foreach($run in Get-ChildItem -LiteralPath $category.FullName -Directory -ErrorAction SilentlyContinue){
    if(!(Test-ReportDirectory $run.FullName)){continue}
@@ -70,7 +71,7 @@ function Get-ReportHistory($Root){
    if($file){[pscustomobject]@{Path=$run.FullName;Group=$category.Name;Time=$file.LastWriteTime}}
   }
  })
- $rows|Sort-Object Time -Descending|Select-Object -First 15
+ if($All){$rows|Sort-Object Time -Descending}else{$rows|Sort-Object Time -Descending|Select-Object -First 15}
 }
 function Show-ReportHistory($Root){
  $parent="$Root\Report"

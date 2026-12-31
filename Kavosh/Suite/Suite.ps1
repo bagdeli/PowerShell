@@ -62,6 +62,7 @@ function Test-SuiteFiles($Base){
   if(!$seen[$name]){throw "Missing inventory entry $name"}
  }
  if([version]([io.file]::ReadAllText("$Base\Tool.json")|ConvertFrom-Json).Version -ge [version]'4.5.1' -and !$seen['Migration/DHCP/ReportFolder.ps1']){throw 'Missing report library.'}
+ if([version]([io.file]::ReadAllText("$Base\Tool.json")|ConvertFrom-Json).Version -ge [version]'4.6.0' -and (!$seen['Modules/PatchOps.ps1'] -or !$seen['Modules/Dashboard.ps1'])){throw 'Missing patch or dashboard module.'}
  Write-Host "Matched $($rows.Count) packaged files. Keep the release digest independently."
  if($script:TraceFile){Write-RunEvent START Check.Platform}
  $os=Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 15
@@ -123,7 +124,7 @@ function Publish-SuiteCase($Base,$Folder,$Action,$Profile,$Days,$Budget,$HostCod
  $sec=$h.Archive.Entries|Where-Object Channel -eq Security|Select-Object -First 1
  $code=if(!@($parts|Where-Object Path).Count){1}elseif($parts.State -contains 'Review'){3}elseif($parts.Limited -contains $true){2}else{0}
  $m=[ordered]@{
-  SupportLog=([IO.Path]::GetFileName([string]$script:TraceFile));Product='KavoshSuite';Version='4.5.2';Case=(Split-Path $Folder -Leaf);Computer=$env:COMPUTERNAME
+  SupportLog=([IO.Path]::GetFileName([string]$script:TraceFile));Product='KavoshSuite';Version='4.6.0';Case=(Split-Path $Folder -Leaf);Computer=$env:COMPUTERNAME
   CompletedUtc=[datetime]::UtcNow.ToString('o');Action=$Action;Profile=$Profile;RequestedDays=$Days;BudgetMiBPerArchive=$Budget
   ActiveInterfaces=if($Forensic){[ordered]@{Before=$Before;After=$After}}else{$null}
   OfflineForensics=[bool]$Forensic
@@ -238,7 +239,7 @@ function Publish-SuiteCase($Base,$Folder,$Action,$Profile,$Days,$Budget,$HostCod
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'">
 <title>$title | Kavosh</title><style>
 body{background:#eff4f7;color:#19354a;font:16px/1.65 Tahoma,Arial;margin:auto;max-width:1080px;padding:4vw}header{background:#102e48;color:white;padding:2rem;border-radius:20px}img{background:white;border-radius:12px;padding:8px;vertical-align:middle;margin-inline-end:12px}section{margin:18px 0;padding:24px;background:white;border-radius:18px;border:1px solid #d5e0e7}h2{display:inline;margin-inline-end:18px}strong{color:#056052}.Incomplete,.Review{color:#a73521}.Partial{color:#8f5100}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}dl div{padding:14px;background:#f3f7fa;border-radius:12px}dt{font-size:14px}dd{font-size:21px;margin:0;font-weight:bold}a{display:inline-block;background:#08675f;color:white;padding:8px 18px;border-radius:8px;text-decoration:none}.trace{font-family:monospace}p,dd{overflow-wrap:anywhere}
-</style></head><body><header><img width="58" alt="Kavosh" src="data:image/svg+xml;base64,$logo"> Kavosh Windows Suite 4.5.2<h1>$title</h1>
+</style></head><body><header><img width="58" alt="Kavosh" src="data:image/svg+xml;base64,$logo"> Kavosh Windows Suite 4.6.0<h1>$title</h1>
 <p dir="ltr">$(esc $m.Computer) · $Profile · $Days $(tr 'days' 'روز') · $(esc $m.CompletedUtc)</p></header>
 $($body -join [Environment]::NewLine)<footer>$note</footer></body></html>
 "@
@@ -271,6 +272,16 @@ function Invoke-OfflinePatchReview($OfflineCatalog,$root,$os){
  [void][io.directory]::CreateDirectory("$root\05_Software")
  Write-Host 'Using Windows Update Agent offline. A temporary scan service is registered. No patches are downloaded or installed.'
  Invoke-PatchCheck
+ if(Get-Command Get-PatchHealth -CommandType Function -ErrorAction SilentlyContinue){
+  try{
+   $maintenance.Health=Get-PatchHealth
+   Write-HealthReport $root $maintenance.Health
+   Save-PatchContext $root $maintenance
+  }catch{
+   $maintenance.ContextError='Health, comparison or request export incomplete.'
+   Write-Warning $maintenance.ContextError
+  }
+ }
  $maintenance|ConvertTo-Json -Depth 7|Set-Content -LiteralPath "$root\Patches.json" -Encoding UTF8
  Write-PatchPages $root $maintenance
  if($maintenance.State -ne 'OfflineCatalog'){
@@ -279,7 +290,8 @@ function Invoke-OfflinePatchReview($OfflineCatalog,$root,$os){
   return 2
  }
  Write-Host "Applicable security catalog entries: $($maintenance.Pending.Count). Review KB links in Patches.en.html or Patches.fa.html."
- if($maintenance.Pending.Count){return 3}
+ if($maintenance.ContextError -or ($maintenance.Pending.Count -and !$maintenance.ExpandedSearch)){return 2}
+ if($maintenance.Pending.Count -or $maintenance.Reboot -or $maintenance.Health.Restart -or $maintenance.Health.Status -eq 'Block'){return 3}
  return 0
 }
 function Write-PatchPages($Path,$Data){
@@ -289,6 +301,7 @@ function Write-PatchPages($Path,$Data){
   $dir=Label ltr rtl
   $title=Label 'Offline security updates' 'بررسی آفلاین وصله‌های امنیتی'
   $complete=$Data.State -eq 'OfflineCatalog'
+  $restart=if($Data.Reboot -or $Data.Health.Restart){Label 'Restart pending. Rescan after restart.' 'راه‌اندازی مجدد لازم است. سپس دوباره بررسی کنید.'}elseif($null -eq $Data.Reboot){Label 'Restart status unknown' 'وضعیت راه‌اندازی مجدد نامشخص است'}else{Label 'No pending restart reported by WUA' 'سرویس به‌روزرسانی نیاز به راه‌اندازی مجدد گزارش نکرد.'}
   $summary=if(!$complete){Label 'Incomplete scan. Coverage unknown.' 'بررسی ناقص است. تعداد وصله‌های مورد نیاز مشخص نیست.'}
    elseif(!$Data.Pending.Count){Label 'No applicable missing updates found in this catalog.' 'در این کاتالوگ وصلهٔ نصب‌نشدهٔ قابل اعمال یافت نشد.'}
    else{(Label 'Applicable updates to review' 'به‌روزرسانی‌های قابل اعمال برای بازبینی')+' · '+$Data.Pending.Count}
@@ -297,6 +310,25 @@ function Write-PatchPages($Path,$Data){
    "<!doctype html><html lang='$lang' dir='$dir'><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>$title</title>"
    "<style>body{font:16px/1.8 Tahoma,Arial;background:#edf3f7;color:#152f45;margin:4%}header,section{background:white;border-radius:16px;padding:24px;margin-bottom:20px;overflow:auto}h2{color:$color}table{width:100%;border-collapse:collapse}td,th{padding:10px;text-align:start;border-bottom:1px solid #d5e0ea}th{background:#e5f2f3}a{color:#075b96}code{overflow-wrap:anywhere}</style>"
    "<header>Kavosh &middot; $(Escape-Patch $env:COMPUTERNAME)<h1>$title</h1><h2>$summary</h2>"
+   "<h3>$restart</h3>"
+   if($Data.Health){"<p><a href='Health.$lang.html'>$(Label 'Readiness' 'سلامت سیستم')</a> · $(Escape-Patch $Data.Health.Status) · $(Escape-Patch $Data.Health.Edition) · $(Escape-Patch $Data.Health.Architecture) · $(Escape-Patch $Data.Health.Build).$(Escape-Patch $Data.Health.Revision)</p>"}
+   if($Data.ContextError){"<p>$(Label 'Health or export incomplete' 'اطلاعات سلامت یا خروجی انتقال ناقص است.')</p>"}
+   if([io.file]::Exists("$Path\UpdateRequest.json")){"<p>$(Label 'Transfer UpdateRequest.json to the connected PC. Choose K, then verify the resulting pack on this server with V.' 'فایل UpdateRequest.json را به رایانهٔ متصل منتقل کنید و K را اجرا کنید. در همین سرور بستهٔ برگشتی را با V بررسی کنید.')</p>"}
+   if($Data.PreviousUtc){
+    "<h3>$(Label 'Compared with previous scan' 'مقایسه با بررسی پیشین') · $(Escape-Patch $Data.PreviousUtc)</h3>"
+    "<table><tr><th>KB</th><th>$(Label 'Change' 'تغییر')</th><th>$(Label 'Catalog changed' 'تغییر مرجع')</th></tr>"
+    foreach($c in $Data.Comparison){
+     $txt=switch($c.Change){
+      'Newly offered' {Label 'Newly offered' 'پیشنهاد جدید'}
+      'Still offered' {Label 'Still offered' 'هنوز پیشنهاد می‌شود'}
+      'KB record present' {Label 'KB record present' 'سابقهٔ نصب این KB موجود است'}
+      default {Label 'No longer offered. Installation unconfirmed.' 'دیگر پیشنهاد نشده است. نصب تأیید نشد.'}
+     }
+     "<tr><td>$(Escape-Patch $c.KB)</td><td>$txt</td><td>$(Escape-Patch $c.CatalogChanged)</td></tr>"
+    }
+    '</table>'
+   }
+   "<p>$(Label 'Last online verification UTC' 'آخرین تأیید آنلاین به وقت جهانی') · $(Escape-Patch $Data.CatalogVerifiedUtc)</p>"
    "<p dir='ltr'>$(Escape-Patch $Data.OS) &middot; $(Escape-Patch $Data.Build) &middot; $(Escape-Patch $Data.State)</p>"
    "<p>$(Label 'Catalog retrieved UTC' 'دریافت کاتالوگ به وقت جهانی') <bdi>$(Escape-Patch $Data.CatalogRetrievedUtc)</bdi><br>$(Label 'Scan UTC' 'زمان بررسی به وقت جهانی') <bdi>$(Escape-Patch $Data.CheckedUtc)</bdi></p>"
    "<code dir='ltr'>SHA-256 $(Escape-Patch $Data.CatalogSHA256)</code>"
@@ -312,10 +344,10 @@ function Write-PatchPages($Path,$Data){
     })
     if(!$links.Count){$links=@(Label 'No KB provided' 'فاقد شناسهٔ KB')}
     $action=switch($row.Decision){
-     Install {Label 'Install after approval' 'پس از تأیید نصب شود'}
+     Candidate {Label 'Candidate. Verify prerequisites first.' 'نامزد نصب، ابتدا پیش‌نیازها بررسی شوند.'}
      Policy {Label 'Check policy and optional status' 'سیاست سازمان و وضعیت اختیاری بررسی شود'}
      Rescan {Label 'Restart pending. Rescan after restart' 'راه‌اندازی مجدد در انتظار است. سپس بازبینی شود'}
-     Review {Label 'Review identity or conflicting offers' 'شناسه یا تداخل پیشنهادها بررسی شود'}
+     Review {Label 'Review missing or conflicting metadata' 'اطلاعات ناقص یا متناقض را بررسی کنید'}
      default {Label 'Unknown' 'نامشخص'}
     }
     "<tr><td>$($links -join '<br>')</td><td>$action</td><td dir='ltr'>$(Escape-Patch $row.SupersedesKB)</td><td dir='ltr'>$(Escape-Patch $row.IncludesKB)</td><td>$(Escape-Patch $row.UnmappedIDs)</td><td dir='ltr'>$(Escape-Patch $row.Title)<br><small>$(Escape-Patch $row.UpdateID)</small></td><td>$(Escape-Patch $row.Severity)</td><td>$(Escape-Patch $row.Optional) / $(Escape-Patch $row.Hidden)</td></tr>"

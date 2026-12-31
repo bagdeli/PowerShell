@@ -1,8 +1,8 @@
 ﻿#requires -Version 5.1
-# Kavosh Windows Suite 4.5.2
+# Kavosh Windows Suite 4.6.0
 [CmdletBinding()]
 param(
- [ValidateSet('Menu','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration','Reports','Patches')][string]$Action='Menu',
+ [ValidateSet('Menu','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration','Reports','Patches','Health','Pack','VerifyPack','Dashboard')][string]$Action='Menu',
  [ValidateSet('Quick','Deep')][string]$Profile='Quick',
  [ValidateRange(1,365)][int]$Days,
  [ValidateRange(16,32768)][int]$LogBudgetMB=512,
@@ -10,13 +10,13 @@ param(
  [ValidateSet('Off','Quick','Deep','SignQuick','SignDeep')][string]$ImageScan='Off',
  [ValidateSet('Evidence','Quick','Deep')][string]$Mode='Evidence',
  [ValidateSet('Auto','Defender','ClamAV','Both')][string]$Engine='Auto',
- [string]$ApprovalFile,[switch]$Follow,[ValidatePattern('^\d{8}T\d{9}Z-[a-f0-9]{32}$')][string]$ResumeId,
+ [string]$RequestFile,[string]$PackFolder,[string]$ApprovalFile,[switch]$Follow,[ValidatePattern('^\d{8}T\d{9}Z-[a-f0-9]{32}$')][string]$ResumeId,
  [switch]$UseCatalog,[switch]$ResumeMenu,[switch]$OnlineUpdates,
  [ValidatePattern('^(KB)?[0-9]{4,10}(,(KB)?[0-9]{4,10})*$')][string]$VerifyKB
 )
 $ErrorActionPreference='Stop'
 $base=$PSScriptRoot
-$reportGroup=@{Host='Windows';Combined='Combined';Domain='Domain';Offline='Offline';Forensic='Forensics';Patches='Patches'}[$Action]
+$reportGroup=@{Host='Windows';Combined='Combined';Domain='Domain';Offline='Offline';Forensic='Forensics';Patches='Patches';Health='Health';VerifyPack='VerifyPack';Pack='Pack'}[$Action]
 $reportPath=$null
 $stagedCase=$null
 $delegated=$false
@@ -36,7 +36,7 @@ try{
  if($Action -eq 'Status'){Show-RunStatus -Follow:$Follow;exit 0}
  if($Follow){throw 'Use -Follow with -Action Status.'}
 $menu=$Action -eq 'Menu' -or $ResumeMenu
-Write-Host 'Kavosh Windows Suite 4.5.2' -ForegroundColor Cyan
+Write-Host 'Kavosh Windows Suite 4.6.0' -ForegroundColor Cyan
 . "$base\Modules\Menu.ps1"
 if($Action -eq 'Migration'){Show-ServiceMigration $base;exit 0}
 if($Action -eq 'Menu'){
@@ -57,6 +57,29 @@ Start-RunTrace -ResumeId $ResumeId
 Enter-RunStep $Action
 . "$base\Modules\Suite.ps1"
 . "$base\Modules\Portable.ps1"
+. "$base\Modules\PatchOps.ps1"
+. "$base\Modules\Dashboard.ps1"
+if($Action -eq 'Dashboard'){New-KavoshDashboard $base -Open;$script:ExitStatus=0;exit 0}
+if($Action -in 'Pack','VerifyPack','Health'){
+ if($Action -eq 'Pack' -and !$RequestFile){$RequestFile=(Read-Host 'Path to UpdateRequest.json from P (Enter cancels)').Trim('"');if(!$RequestFile){exit 0}}
+ if($Action -eq 'VerifyPack' -and !$PackFolder){$PackFolder=(Read-Host 'Path to OfflineUpdatePack (Enter cancels)').Trim('"');if(!$PackFolder){exit 0}}
+ $reportPath=New-ReportFolder $base $Action
+ if($Action -eq 'Health'){
+  if($menu){
+   $answer=Read-Host 'Q servicing checks or D full DISM scan and SFC verification (administrator, may take time) [Q]'
+   if($answer -notin '','Q','D'){throw 'Choose Q or D.'}
+   if($answer -eq 'D'){$Profile='Deep'}
+  }
+  $health=Get-PatchHealth -Deep -Full:($Profile -eq 'Deep') -Folder $reportPath
+  Write-HealthReport $reportPath $health
+  $script:ExitStatus=if($health.Status -eq 'Clear'){0}else{2}
+ }elseif($Action -eq 'Pack'){
+  $script:ExitStatus=New-UpdatePack $RequestFile $reportPath
+ }else{
+  $script:ExitStatus=Test-UpdatePack $PackFolder $reportPath $base
+ }
+ exit $script:ExitStatus
+}
 $forensic=$Action -eq 'Forensic'
 $cab="$PSScriptRoot\Catalog\wsusscn2.cab"
 if($UseCatalog -and $Action -notin 'Forensic','Offline','Patches'){throw 'UseCatalog requires an offline workflow.'}
@@ -171,7 +194,7 @@ if($forensic){
  if($hasKit){
   Enter-RunStep VerifyKit
   $pin=Confirm-FieldKit $base $ApprovalFile
-  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.5.2 release.'}
+  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.6.0 release.'}
  }else{Read-TransferIndex $base Package.csv}
  $Engine='ClamAV'
  $ImageScan=if($Mode -eq 'Evidence'){'Off'}else{$Mode}
@@ -196,8 +219,8 @@ if($Action -eq 'Domain' -and ($Mode -ne 'Evidence' -or $OnlineUpdates -or $Verif
 [void](Get-LogSelections $ChannelHours ([datetime]::UtcNow))
 Write-RunEvent INFO Plan
 Enter-RunStep CaseFolder
-if($Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.5.2'){
- Write-Warning 'Older kit. For replacement and bundle details run P from the 4.5.2 launcher or refresh the kit with 9.'
+if($Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.6.0'){
+ Write-Warning 'Older kit. For replacement and bundle details run P from the 4.6.0 launcher or refresh the kit with 9.'
 }
 $caseId=if($ResumeId){$ResumeId.Split('-')[-1]}else{[datetime]::UtcNow.ToString('yyyyMMddHHmmss')+[guid]::NewGuid().ToString('N').Substring(0,18)}
 $legacy=$Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.5.1'
@@ -267,6 +290,9 @@ exit $script:ExitStatus
  if($stagedCase){
   try{[io.directory]::Move($stagedCase,$reportPath)}
   catch{Write-Warning 'Could not move the legacy case. Its original location is shown below.';$reportPath=$stagedCase}
+ }
+ if($reportPath -and (Get-Command New-KavoshDashboard -ErrorAction SilentlyContinue)){
+  try{New-KavoshDashboard $PSScriptRoot}catch{Write-Warning 'Dashboard refresh failed. Use D to retry. Original reports are unchanged.'}
  }
  if($reportPath){Show-ReportFolder $reportPath -Incomplete:($script:ExitStatus -in 1,2)}
  elseif($reportGroup -and !$delegated){Write-Host 'No report was created for this run.'}

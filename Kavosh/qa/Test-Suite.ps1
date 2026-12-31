@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-4.5.2"
+$root="$Build\KavoshSuite-4.6.0"
 . "$root\Modules\Suite.ps1"
 $exe=(Get-Process -Id $PID).Path
 $count=0
@@ -163,7 +163,7 @@ foreach($ext in '.html','.fa.html'){
   Confirm-Suite ($page.Contains('&lt;demo&gt;') -and (Test-Path "$root\Patches.en.html") -and (Test-Path "$root\Patches.json")) 'bilingual patch review'
   if(!$testFailure){
    Confirm-Suite ($status -eq 3 -and $page.Contains('Search.aspx?q=KB1234567')) 'link for applicable KB'
-   Confirm-Suite ($maintenance.Pending.Count -eq 1 -and $maintenance.Pending[0].Decision -eq 'Install') 'primary result only'
+   Confirm-Suite ($maintenance.Pending.Count -eq 1 -and $maintenance.Pending[0].Decision -eq 'Review') 'primary result only'
    Confirm-Suite ($page.Contains('KB2222222') -and $page.Contains('KB3333333') -and !$page.Contains('KB9999999')) 'only explicit chains'
    Confirm-Suite ($maintenance.Pending[0].IncludesKB -eq 'KB1111111' -and $maintenance.Pending[0].UnmappedIDs -eq 1) 'bundle and unmapped IDs'
    Confirm-Suite (@(Import-Csv "$root\05_Software\Updates-Relations.csv").Count -eq 4) 'relationship evidence'
@@ -216,7 +216,12 @@ foreach($ext in '.html','.fa.html'){
  $verdict='Valid'
  $dir=[io.directory]::CreateDirectory("$work\CabTests").FullName
  Save-SecurityCatalog $dir
+ $snapshot=Get-Content "$dir\Catalog\wsusscn2.cab.json" -Raw|ConvertFrom-Json
+ $snapshot.RetrievedUtc='2025-01-01T00:00:00Z'
+ $snapshot|ConvertTo-Json|Set-Content "$dir\Catalog\wsusscn2.cab.json" -Encoding UTF8
  Save-SecurityCatalog $dir
+ $refreshed=Get-Content "$dir\Catalog\wsusscn2.cab.json" -Raw|ConvertFrom-Json
+ Confirm-Suite (([datetimeoffset]$refreshed.RetrievedUtc).Year -eq 2025 -and [datetimeoffset]$refreshed.LastVerifiedUtc -gt [datetimeoffset]::UtcNow.AddMinutes(-2)) 'verified separately from retrieval'
  Confirm-Suite ($script:downloads -eq 1) 'unchanged CAB reused'
  $verdict='NotTrusted'
  $failed=$false

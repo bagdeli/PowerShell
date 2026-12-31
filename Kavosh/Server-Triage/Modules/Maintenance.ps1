@@ -13,6 +13,7 @@ function Convert-PatchRow($u){
  [pscustomobject]@{
   ReplacedIDs=$replaced -join ';';BundleIDs=$parts -join ';';MetadataRead=$linksOK;Superseded=$u.IsSuperseded
   KB=$kb -join ', ';Title=$u.Title;Severity=$u.MsrcSeverity;Category=(@($u.Categories | ForEach-Object Name) -join ', ')
+  MaxDownloadBytes=$u.MaxDownloadSize
   Optional=$u.BrowseOnly;Hidden=$u.IsHidden;Downloaded=$u.IsDownloaded;RebootBehavior=$u.InstallationBehavior.RebootBehavior
   Revision=$u.Identity.RevisionNumber;UpdateID=$u.Identity.UpdateID
   Catalog=(@(foreach($id in $kb){"https://www.catalog.update.microsoft.com/Search.aspx?q=$id"}) -join ' ')
@@ -33,6 +34,8 @@ function Set-PatchDecisions($Data,$Extra,[bool]$Expanded){
   $queue=New-Object Collections.Queue
   foreach($id in ($row.ReplacedIDs -split ';')){if($id){$queue.Enqueue(@{Id=$id;Via=$row.UpdateID;Depth=1})}}
   $seen=@{}
+  $graph=@{}
+  $graph[$row.UpdateID]=@($row.ReplacedIDs -split ';'|Where-Object {$_})
   while($queue.Count){
    $entry=$queue.Dequeue()
    $id=$entry.Id
@@ -40,12 +43,26 @@ function Set-PatchDecisions($Data,$Extra,[bool]$Expanded){
    if($seen[$id]){continue}
    $seen[$id]=$true
    $older=$lookup[$id]
+   $graph[$id]=@($older.ReplacedIDs -split ';'|Where-Object {$_})
+   if($older -and !$older.MetadataRead){$collision[$row.UpdateID]=$true}
    if($primary[$id]){$collision[$id]=$true;$collision[$row.UpdateID]=$true}
    $edges.Add([pscustomobject]@{ParentID=$row.UpdateID;ParentKB=$row.KB;Relation='Supersedes';RelatedID=$id;RelatedKB=$older.KB;ViaID=$entry.Via;Depth=$entry.Depth;AlsoOffered=[bool]$primary[$id]})
    foreach($next in ($older.ReplacedIDs -split ';')){
     if($next -and !$seen[$next]){$queue.Enqueue(@{Id=$next;Via=$id;Depth=($entry.Depth+1)})}
    }
   }
+  # Remove nodes with no incoming edges. A remaining node means a reachable cycle.
+  $degree=@{}
+  foreach($node in $graph.Keys){$degree[$node]=0}
+  foreach($node in $graph.Keys){foreach($to in $graph[$node]){$degree[$to]++}}
+  foreach($node in $degree.Keys){if(!$degree[$node]){$queue.Enqueue($node)}}
+  $visited=0
+  while($queue.Count){
+   $node=$queue.Dequeue()
+   $visited++
+   foreach($to in $graph[$node]){$degree[$to]--;if(!$degree[$to]){$queue.Enqueue($to)}}
+  }
+  if($visited -ne $degree.Count){$collision[$row.UpdateID]=$true}
   foreach($part in ($row.BundleIDs -split ';')){
    if(!$part){continue}
    $pair=$part.Split('|')
@@ -60,16 +77,19 @@ function Set-PatchDecisions($Data,$Extra,[bool]$Expanded){
  $Data.ExpandedSearch=$Expanded
  foreach($row in $Data.Pending){
   $related=@($edges|Where-Object ParentID -eq $row.UpdateID)
+  $unknown=@($related|Where-Object {!$_.RelatedKB}).Count
   $decision=if($Data.State -notin 'OfflineCatalog','OK'){'Unknown'}
    elseif(!$row.UpdateID -or !$row.KB -or !$row.MetadataRead -or $row.Superseded -or $collision[$row.UpdateID]){'Review'}
    elseif($row.Hidden -or $row.Optional -or $null -eq $row.Hidden -or $null -eq $row.Optional){'Policy'}
    elseif($Data.Reboot){'Rescan'}
-   else{'Install'}
+   elseif(!$Expanded -or $unknown -or $null -eq $Data.Reboot){'Review'}
+   else{'Candidate'}
   $old=@($related|Where-Object Relation -eq 'Supersedes'|ForEach-Object RelatedKB|Where-Object {$_}|Sort-Object -Unique)
   $bundles=@($related|Where-Object Relation -eq 'Bundles'|ForEach-Object RelatedKB|Where-Object {$_}|Sort-Object -Unique)
   $row|Add-Member -Force -NotePropertyMembers @{
    Decision=$decision;SupersedesKB=$old -join ' | ';IncludesKB=$bundles -join ' | '
-   UnmappedIDs=@($related|Where-Object {!$_.RelatedKB}).Count
+   UnmappedIDs=$unknown
+   Reason=if($collision[$row.UpdateID]){'Conflicting or cyclic metadata'}elseif(!$Expanded){'Replacement search unavailable'}elseif($unknown){'Unmapped update identifiers'}elseif($decision -eq 'Candidate'){'Confirm package prerequisites first'}else{$decision}
   }
  }
 }
@@ -105,8 +125,14 @@ function Invoke-PatchCheck {
    $fetched=([datetimeoffset]$mark.RetrievedUtc).UtcDateTime
    $age=([datetime]::UtcNow-$fetched).TotalDays
    $maintenance.CatalogRetrievedUtc=$fetched.ToString('o')
+   if($mark.LastVerifiedUtc){
+    $verified=([datetimeoffset]$mark.LastVerifiedUtc).UtcDateTime
+    if($verified -lt $fetched -or $verified -gt [datetime]::UtcNow.AddMinutes(10)){throw 'Invalid catalog verification time.'}
+    $maintenance.CatalogVerifiedUtc=$verified.ToString('o')
+    $age=([datetime]::UtcNow-$verified).TotalDays
+   }
    $maintenance.CatalogSHA256=$digest
-   if($age -gt 30 -or $age -lt -1){$maintenance.CatalogAgeWarning=$true;Mark 'Catalog age' PARTIAL 1 'Check the clock or refresh the offline catalog. Retrieval time is not the publication date.'}
+   if($age -gt 30 -or $age -lt -0.007){$maintenance.CatalogAgeWarning=$true;Mark 'Catalog age' PARTIAL 1 'Check the clock or refresh the offline catalog. Retrieval time is not the publication date.'}
   }
   $code=(Get-Command Convert-PatchRow -CommandType Function).Definition
   $job=Start-Job -ArgumentList $live,([bool]$VerifyKB),$code,([string]$OfflineCatalog) -ScriptBlock {
@@ -164,7 +190,7 @@ function Invoke-PatchCheck {
   if(!(Wait-Job $job -Timeout $timeout)){throw "Windows Update timed out after $timeout seconds. Check available memory and service status."}
   $items=@(Receive-Job $job -ErrorAction Stop)
   $meta=$items|Where-Object SearchCode|Select-Object -First 1
-  $maintenance.Pending=@($items|Where-Object {$_.UpdateID -and !$_.ExpandedOnly}|Select-Object KB,Title,Severity,Category,Optional,Hidden,Downloaded,RebootBehavior,Revision,UpdateID,Catalog,LastRevisionUtc,ReplacedIDs,BundleIDs,MetadataRead,Superseded)
+  $maintenance.Pending=@($items|Where-Object {$_.UpdateID -and !$_.ExpandedOnly}|Select-Object KB,Title,Severity,Category,Optional,Hidden,Downloaded,RebootBehavior,Revision,UpdateID,Catalog,LastRevisionUtc,ReplacedIDs,BundleIDs,MetadataRead,Superseded,MaxDownloadBytes)
   if(!$meta){throw 'Windows Update returned no search status.'}
   $maintenance.Reboot=$meta.Restart
   $maintenance.Detail="Result $($meta.SearchCode). $($meta.InstalledQuery). $($meta.Warnings)"

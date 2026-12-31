@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-4.5.2"
+$root="$Build\KavoshSuite-4.6.0"
 . "$root\Modules\Portable.ps1"
 $exe=(Get-Process -Id $PID).Path
 $count=0
