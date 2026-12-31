@@ -4,6 +4,7 @@
  }catch{return $null}
 }
 function Read-ForensicPlan([bool]$Kit,[bool]$Catalog){
+ Write-Host 'Existing Sysmon logs only. No installation. Sysinternals terms for standalone Sysmon https://learn.microsoft.com/sysinternals/license-terms'
  Write-Host 'Offline forensics | Live Windows. Preserve evidence first. No remote queries, installation or cleanup.'
  Write-Host 'For guaranteed isolation use an isolated host. Windows services may still use the network.'
  while($true){
@@ -16,10 +17,10 @@ function Read-ForensicPlan([bool]$Kit,[bool]$Catalog){
  $pick='E'
  if($Kit){
   do{
-   $pick=Read-Host 'Q priority logs + targeted ClamAV, D all channels + fixed drives and modules, E all channels without antivirus [Q, B = back]'
+   $pick=Read-Host 'Q priority logs + targeted ClamAV, S all channels + targeted ClamAV, D all channels + fixed drives and modules, E all channels without antivirus [Q, B = back]'
    if($null -eq $pick -or $pick -eq 'B'){return}
    if(!$pick){$pick='Q'}
-  }until($pick -in 'Q','D','E')
+  }until($pick -in 'Q','S','D','E')
  }else{Write-Host 'No prepared kit. Collecting all local channels without antivirus. CA reference may be unavailable.'}
  $limit=if($pick -eq 'Q'){2048}else{4096}
  while($true){
@@ -37,7 +38,7 @@ function Read-ForensicPlan([bool]$Kit,[bool]$Catalog){
   if($answer -notin '','Y','N'){throw 'Invalid patch source. Choose Y, N or B.'}
  }else{Write-Host 'No CAB. Evidence only with cached patch data. This cannot confirm patch coverage. Prepare with 9 or 7 > W.'}
  $scope=if($pick -eq 'Q'){'Quick'}else{'Deep'}
- $scan=if($pick -eq 'E'){'Evidence'}else{$scope}
+ $scan=if($pick -eq 'E'){'Evidence'}elseif($pick -eq 'S'){'Quick'}else{$scope}
  Write-Host "Local host | $n days | $scope channels | ZIP limit $limit MiB | mode $scan | CAB $use"
  if((Read-Host 'Collect sensitive records on this authorized host? [Y/N]') -ne 'Y'){return}
  [pscustomobject]@{Days=[int]$n;Profile=$scope;Mode=$scan;Budget=$limit;Catalog=$use}
@@ -49,7 +50,7 @@ function Assert-SuitePlatform($OS,$Action){
  if($OS.ProductType -ne 1 -and $v -lt [version]'6.2'){throw 'Windows Server 2012 or later is required.'}
  if($Action -ne 'Host' -and $v -lt [version]'10.0'){throw 'Domain checks require Windows Server 2016 or later. Choose Host for this server.'}
 }
-function Test-SuiteFiles($Base){
+function Test-SuiteFiles($Base,[switch]$InventoryOnly){
  if($script:TraceFile){Write-RunEvent START Check.Inventory}
  $rows=@(Import-Csv -LiteralPath "$Base\Package.csv")
  $seen=@{}
@@ -62,8 +63,10 @@ function Test-SuiteFiles($Base){
   if(!$seen[$name]){throw "Missing inventory entry $name"}
  }
  if([version]([io.file]::ReadAllText("$Base\Tool.json")|ConvertFrom-Json).Version -ge [version]'4.5.1' -and !$seen['Migration/DHCP/ReportFolder.ps1']){throw 'Missing report library.'}
+ if([version]([io.file]::ReadAllText("$Base\Tool.json")|ConvertFrom-Json).Version -ge [version]'4.7.0' -and !$seen['Modules/DirectoryHealth.ps1']){throw 'Missing directory health module.'}
  if([version]([io.file]::ReadAllText("$Base\Tool.json")|ConvertFrom-Json).Version -ge [version]'4.6.0' -and (!$seen['Modules/PatchOps.ps1'] -or !$seen['Modules/Dashboard.ps1'])){throw 'Missing patch or dashboard module.'}
  Write-Host "Matched $($rows.Count) packaged files. Keep the release digest independently."
+ if($InventoryOnly){return}
  if($script:TraceFile){Write-RunEvent START Check.Platform}
  $os=Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 15
  Write-Host "$($os.Caption) | PowerShell $($PSVersionTable.PSVersion) | 64-bit process $([Environment]::Is64BitProcess)"
@@ -98,7 +101,7 @@ function Read-SuiteComponent($Folder,$Name,$ExitCode){
   $data=[IO.File]::ReadAllText("$Folder\$rel\$file")|ConvertFrom-Json
   if($Name -eq 'Host'){
    if($data.Tool -ne 'KIRP' -or $data.Simulated -or !$data.StartUtc -or $data.Case -ne 'Host' -or $data.Computer -ne $env:COMPUTERNAME -or $data.SuiteCase -ne (Split-Path $Folder -Leaf)){throw 'Unexpected host capture.'}
-   $review=@($data.NotableEvents|Where-Object EventID -in 1116,1118,1119,5001,5013,104).Count -or $data.ScannerReviews -or $data.Archive.Clears -or @($data.Maintenance.Trust.Certificates|Where-Object State -in 'Conflict','BlockMatch').Count
+   $review=$data.Indicators.Count -or @($data.NotableEvents|Where-Object EventID -in 1116,1118,1119,5001,5013,104).Count -or $data.ScannerReviews -or $data.Archive.Clears -or @($data.Maintenance.Trust.Certificates|Where-Object State -in 'Conflict','BlockMatch').Count
    $gap=$data.FailedOrPartial -or !$data.Archive -or $data.Maintenance.Trust.Errors.Count -or !$data.SecurityTimelineCompleteAndNonempty
   }else{
    if(!$data.Summary -or $data.System.Computer -ne $env:COMPUTERNAME -or $data.Mode -like '*Simulated*'){throw 'Domain capture identity mismatch.'}
@@ -124,7 +127,7 @@ function Publish-SuiteCase($Base,$Folder,$Action,$Profile,$Days,$Budget,$HostCod
  $sec=$h.Archive.Entries|Where-Object Channel -eq Security|Select-Object -First 1
  $code=if(!@($parts|Where-Object Path).Count){1}elseif($parts.State -contains 'Review'){3}elseif($parts.Limited -contains $true){2}else{0}
  $m=[ordered]@{
-  SupportLog=([IO.Path]::GetFileName([string]$script:TraceFile));Product='KavoshSuite';Version='4.6.0';Case=(Split-Path $Folder -Leaf);Computer=$env:COMPUTERNAME
+  SupportLog=([IO.Path]::GetFileName([string]$script:TraceFile));Product='KavoshSuite';Version='4.7.0';Case=(Split-Path $Folder -Leaf);Computer=$env:COMPUTERNAME
   CompletedUtc=[datetime]::UtcNow.ToString('o');Action=$Action;Profile=$Profile;RequestedDays=$Days;BudgetMiBPerArchive=$Budget
   ActiveInterfaces=if($Forensic){[ordered]@{Before=$Before;After=$After}}else{$null}
   OfflineForensics=[bool]$Forensic
@@ -135,6 +138,7 @@ function Publish-SuiteCase($Base,$Folder,$Action,$Profile,$Days,$Budget,$HostCod
    Shortened=@($h.Archive.Entries|Where-Object {$_.SavedFromUtc -and $_.SavedFromUtc -gt $_.FromUtc}).Count
    LaterStart=@($h.Archive.Entries|Where-Object {$_.OldestAvailableUtc -and $_.OldestAvailableUtc -gt $_.FromUtc}).Count
   }}else{$null}
+  Indicators=@($h.Indicators|Where-Object {$_})
   NotableEvents=@($h.NotableEvents|Where-Object {$_})
   ExitCode=$code;Components=@($parts|Select-Object Component,State,Limited,ExitCode,Path,Message)
   HostMetrics=if($h){[ordered]@{
@@ -220,8 +224,9 @@ function Publish-SuiteCase($Base,$Folder,$Action,$Profile,$Days,$Budget,$HostCod
      "<p>$(tr 'The day range applies to events. Processes and settings describe collection time. A short history alone does not establish log clearing.' 'بازهٔ روزها مربوط به رخدادهاست. پردازش‌ها و تنظیمات مربوط به زمان گردآوری هستند. کوتاه بودن سابقه به‌تنهایی پاک شدن لاگ را اثبات نمی‌کند.')</p></section>"
      "<section><h2>$(tr 'Events to review' 'رخدادهای نیازمند بررسی')</h2>"
      "<p>$(tr 'Latest observed record per event type. Correlate with the timeline and original EVTX. An action event alone does not establish remediation.' 'آخرین رکورد مشاهده‌شده برای هر نوع رخداد را با خط زمانی و فایل اصلی EVTX تطبیق دهید. ثبت اقدام به‌تنهایی رفع تهدید را اثبات نمی‌کند.')</p>"
-     if(!$m.NotableEvents.Count){tr 'No matching records in the decoded data.' 'در داده‌های خوانده‌شده مورد منطبق یافت نشد.'}
-     $names=@{1116='شناسایی تهدید';1117='ثبت اقدام دفاعی';1118='شکست اقدام دفاعی';1119='شکست بحرانی اقدام';5001='غیرفعال شدن حفاظت لحظه‌ای';5007='تغییر تنظیمات';5013='مسدود شدن تغییر توسط حفاظت در برابر دستکاری';4616='تغییر ساعت سیستم';4719='تغییر سیاست ممیزی';1102='پاک شدن لاگ امنیتی';104='پاک شدن لاگ';4720='ایجاد حساب';4726='حذف حساب';4697='نصب سرویس';7045='نصب سرویس';4698='ساخت وظیفه';4702='تغییر وظیفه';4732='افزودن عضو گروه محلی'}
+     foreach($signal in $m.Indicators){"<p><bdi>$(esc $signal.Rule) × $(esc $signal.Count) · $(esc $signal.Channel) · ID $(esc $signal.EventID) · RecordID $(esc $signal.RecordID) · $(esc $signal.LatestUtc)</bdi></p>"}
+     if(!$m.NotableEvents.Count -and !$m.Indicators.Count){tr 'No matching records in the decoded data.' 'در داده‌های خوانده‌شده مورد منطبق یافت نشد.'}
+     $names=@{1121='مسدودسازی رفتار پرخطر';1122='ممیزی رفتار پرخطر';1123='محافظت پوشه';1116='شناسایی تهدید';1117='ثبت اقدام دفاعی';1118='شکست اقدام دفاعی';1119='شکست بحرانی اقدام';5001='غیرفعال شدن حفاظت لحظه‌ای';5007='تغییر تنظیمات';5013='مسدود شدن تغییر توسط حفاظت در برابر دستکاری';4616='تغییر ساعت سیستم';4719='تغییر سیاست ممیزی';1102='پاک شدن لاگ امنیتی';104='پاک شدن لاگ';4720='ایجاد حساب';4726='حذف حساب';4697='نصب سرویس';7045='نصب سرویس';4698='ساخت وظیفه';4702='تغییر وظیفه';4732='افزودن عضو گروه محلی'}
      foreach($event in $m.NotableEvents){
       $label=tr $event.Action $names[[int]$event.EventID]
       "<p><strong>$(esc $label) × $(esc $event.Count)</strong><br><bdi>$(esc $event.Channel) · ID $(esc $event.EventID) · RecordID $(esc $event.RecordID) · $(esc $event.LatestUtc)</bdi></p>"
@@ -239,7 +244,7 @@ function Publish-SuiteCase($Base,$Folder,$Action,$Profile,$Days,$Budget,$HostCod
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'">
 <title>$title | Kavosh</title><style>
 body{background:#eff4f7;color:#19354a;font:16px/1.65 Tahoma,Arial;margin:auto;max-width:1080px;padding:4vw}header{background:#102e48;color:white;padding:2rem;border-radius:20px}img{background:white;border-radius:12px;padding:8px;vertical-align:middle;margin-inline-end:12px}section{margin:18px 0;padding:24px;background:white;border-radius:18px;border:1px solid #d5e0e7}h2{display:inline;margin-inline-end:18px}strong{color:#056052}.Incomplete,.Review{color:#a73521}.Partial{color:#8f5100}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}dl div{padding:14px;background:#f3f7fa;border-radius:12px}dt{font-size:14px}dd{font-size:21px;margin:0;font-weight:bold}a{display:inline-block;background:#08675f;color:white;padding:8px 18px;border-radius:8px;text-decoration:none}.trace{font-family:monospace}p,dd{overflow-wrap:anywhere}
-</style></head><body><header><img width="58" alt="Kavosh" src="data:image/svg+xml;base64,$logo"> Kavosh Windows Suite 4.6.0<h1>$title</h1>
+</style></head><body><header><img width="58" alt="Kavosh" src="data:image/svg+xml;base64,$logo"> Kavosh Windows Suite 4.7.0<h1>$title</h1>
 <p dir="ltr">$(esc $m.Computer) · $Profile · $Days $(tr 'days' 'روز') · $(esc $m.CompletedUtc)</p></header>
 $($body -join [Environment]::NewLine)<footer>$note</footer></body></html>
 "@

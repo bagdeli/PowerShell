@@ -1,8 +1,8 @@
 ﻿#requires -Version 5.1
-# Kavosh Windows Suite 4.6.0
+# Kavosh Windows Suite 4.7.0
 [CmdletBinding()]
 param(
- [ValidateSet('Menu','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration','Reports','Patches','Health','Pack','VerifyPack','Dashboard')][string]$Action='Menu',
+ [ValidateSet('Menu','ActiveDirectory','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration','Reports','Patches','Health','Pack','VerifyPack','Dashboard')][string]$Action='Menu',
  [ValidateSet('Quick','Deep')][string]$Profile='Quick',
  [ValidateRange(1,365)][int]$Days,
  [ValidateRange(16,32768)][int]$LogBudgetMB=512,
@@ -36,7 +36,7 @@ try{
  if($Action -eq 'Status'){Show-RunStatus -Follow:$Follow;exit 0}
  if($Follow){throw 'Use -Follow with -Action Status.'}
 $menu=$Action -eq 'Menu' -or $ResumeMenu
-Write-Host 'Kavosh Windows Suite 4.6.0' -ForegroundColor Cyan
+Write-Host 'Kavosh Windows Suite 4.7.0' -ForegroundColor Cyan
 . "$base\Modules\Menu.ps1"
 if($Action -eq 'Migration'){Show-ServiceMigration $base;exit 0}
 if($Action -eq 'Menu'){
@@ -59,6 +59,19 @@ Enter-RunStep $Action
 . "$base\Modules\Portable.ps1"
 . "$base\Modules\PatchOps.ps1"
 . "$base\Modules\Dashboard.ps1"
+if($Action -eq 'ActiveDirectory'){
+ Assert-SuitePlatform (Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 15) $Action
+ if(![Environment]::Is64BitProcess){throw 'Use a 64-bit console.'}
+ Test-SuiteFiles $base -InventoryOnly
+ . "$base\Modules\DirectoryHealth.ps1"
+ Write-Host 'Forest-wide read-only diagnostics. Use an authorized domain account. Kerberos WinRM is required on each remote DC.'
+ Write-Host 'Tests every ordered DC pair. Large forests can take significant time. Results contain private infrastructure data.'
+ Write-Host 'Microsoft Windows and RSAT tools use applicable Windows license terms. No Microsoft binaries bundled. Tools menu 7 > R for RSAT.'
+ if($menu -and (Read-Host 'Run on this host and all discovered forest DCs? [y/N]') -ne 'y'){$script:ExitStatus=0;exit 0}
+ $reportPath=New-ReportFolder $base ActiveDirectory
+ $script:ExitStatus=Invoke-DirectoryHealth $base $reportPath
+ exit $script:ExitStatus
+}
 if($Action -eq 'Dashboard'){New-KavoshDashboard $base -Open;$script:ExitStatus=0;exit 0}
 if($Action -in 'Pack','VerifyPack','Health'){
  if($Action -eq 'Pack' -and !$RequestFile){$RequestFile=(Read-Host 'Path to UpdateRequest.json from P (Enter cancels)').Trim('"');if(!$RequestFile){exit 0}}
@@ -194,8 +207,9 @@ if($forensic){
  if($hasKit){
   Enter-RunStep VerifyKit
   $pin=Confirm-FieldKit $base $ApprovalFile
-  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.6.0 release.'}
+  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.7.0 release.'}
  }else{Read-TransferIndex $base Package.csv}
+ if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.7.0'){Write-Warning 'Older Ready kit. Extended forensic signals unavailable. Refresh with 9 on a connected PC.'}
  $Engine='ClamAV'
  $ImageScan=if($Mode -eq 'Evidence'){'Off'}else{$Mode}
  $Action='Host'
@@ -220,7 +234,7 @@ if($Action -eq 'Domain' -and ($Mode -ne 'Evidence' -or $OnlineUpdates -or $Verif
 Write-RunEvent INFO Plan
 Enter-RunStep CaseFolder
 if($Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.6.0'){
- Write-Warning 'Older kit. For replacement and bundle details run P from the 4.6.0 launcher or refresh the kit with 9.'
+ Write-Warning 'Older kit. For replacement and bundle details run P from the 4.7.0 launcher or refresh the kit with 9.'
 }
 $caseId=if($ResumeId){$ResumeId.Split('-')[-1]}else{[datetime]::UtcNow.ToString('yyyyMMddHHmmss')+[guid]::NewGuid().ToString('N').Substring(0,18)}
 $legacy=$Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.5.1'

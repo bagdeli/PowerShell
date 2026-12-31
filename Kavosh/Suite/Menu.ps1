@@ -5,6 +5,7 @@ function Get-KavoshRoutes([ValidateSet('Home','Updates','Migration')]$Page){
    'ASSESSMENT|1|Host|Windows health, security and certificates|Local'
    'ASSESSMENT|2|Combined|Windows, domain and Group Policy|LAN'
    'ASSESSMENT|3|Domain|Domain membership and Group Policy|LAN'
+   'ASSESSMENT|A|ActiveDirectory|Forest health - all DCs, FRS, DFSR and peer paths|LAN'
    'ASSESSMENT|4|Trust|Compare trusted and blocked roots with saved lists|Offline'
    'ASSESSMENT|5|VMware|Review ESXi and vCenter logins and VM events|LAN'
    'PATCH MANAGEMENT|P|Patches|Scan, compare and export a patch request|Offline'

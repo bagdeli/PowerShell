@@ -83,7 +83,10 @@ function Publish([switch]$Simulated) {
   $secLog=$archive.Entries|Where-Object Channel -eq 'Security'|Select-Object -First 1
   if(!$secLog -or $secLog.State -ne 'OK' -or !$secLog.OldestAvailableUtc -or $secLog.OldestAvailableUtc -gt $secLog.FromUtc){$security=$false}
  }
+ $signals=@(if($indicators){$indicators.Values|Sort-Object LatestUtc -Descending})
+ if($signals.Count){$signals|Export-Csv -LiteralPath "$root\08_Timeline\Indicators.csv" @csv}
  $review=@(
+  if($signals.Count){New-ReviewItem Review INDICATORS 'Correlate forensic signals' "$($signals.Count) rule and source groups." 'Check the referenced EVTX record and authorized change history. Signals are not proof of intrusion.'}
   if($scanReview){
    New-ReviewItem High SCAN_REVIEW 'Review scanner output' "$scanReview runs need attention. See 09_Scan/Runs.csv and 09_Scan/Images when present." 'Check both logs for each run. Separate a detection from a scan error before deciding on containment.'
   }
@@ -115,6 +118,7 @@ function Publish([switch]$Simulated) {
  $warning='Counts refer to selected records only. Missing logs, audit settings, retention and clock offset can affect results. No automated compromise verdict.'
  $securityReport=Get-SecuritySummary
  $summaryData=[ordered]@{
+  Indicators=$signals
   NotableEvents=@(if($observations){$observations.Values|Sort-Object LatestUtc -Descending})
   Maintenance=$maintenance;Archive=$archive;ImageScan=$imageResult
   Tool='KIRP';Computer=$machine;SuiteCase=$SuiteCase;DisplayName='Kavosh Server Triage';Version=$toolVersion;Schema=2;Case=$caseId;Mode=$Mode;EnginePreference=$Engine;Simulated=[bool]$Simulated
@@ -237,6 +241,7 @@ $(New-ArchiveSummary $archive $imageResult)
  Grid 'changes' $(Select-Caption 'Services, groups, audit policy and lockouts' 'سرویس‌ها، گروه‌ها، سیاست ممیزی و قفل حساب') $securityReport.Changes ($changeCols+@('Channel','Domain','Target','MemberSID')) $(Select-Caption "Latest 30 of $($tot.Changes). Security and System may record the same service installation." "حداکثر ۳۰ مورد از $($tot.Changes) رخداد. نصب یک سرویس ممکن است در هر دو کانال Security و System ثبت شود.")
  Grid 'controls' $(Select-Caption 'Protection settings' 'تنظیمات حفاظتی') $securityReport.Controls @('Area','Property','Value') $(Select-Caption 'RDP fDenyTSConnections = 0 permits connections locally. Verify effective access separately. Missing data is unknown.' 'مقدار صفر برای fDenyTSConnections مجوز محلی اتصال RDP است. دسترسی مؤثر را جدا بررسی کنید. دادهٔ غایب به معنی وضعیت نامعلوم است.')
  Grid 'daily' $(Select-Caption 'Daily event activity' 'فعالیت روزانه') $daily @('DateUtc','Selected','SuccessfulLogons','FailedLogons','RemoteInteractive','RdpAuthEvents','Reconnects','AuditClears','ServiceEvents') $(Select-Caption 'Selected includes all decoded records. Remote interactive logons are a subset of successful logons. Categories can overlap. A zero is limited to the collected records.' 'مجموع منتخب شامل تمام رکوردهای خوانده‌شده است. ورود تعاملی از راه دور زیرمجموعهٔ ورودهای موفق است. دسته‌ها ممکن است هم‌پوشانی داشته باشند. صفر فقط به داده‌های گردآوری‌شده مربوط می‌شود.')
+ Grid 'signals' $(Select-Caption 'Forensic signals requiring context' 'نشانه‌های فارنزیک نیازمند بررسی') $signals @('Rule','Count','LatestUtc','Channel','EventID','RecordID') $(Select-Caption 'Match the latest record with original EVTX and authorized actions. Missing telemetry can hide activity.' 'شناسه آخرین رکورد را با لاگ اصلی و تغییرات مجاز تطبیق دهید. رخدادها اثبات نفوذ نیستند و کمبود داده می‌تواند فعالیت را پنهان کند.') -Open
  Grid 'counts' $(Select-Caption 'Selected records by event' 'شمار رکوردهای منتخب به تفکیک رخداد') $summary @('Event','Count') $(Select-Caption 'See 07_Events for the exported logs and 08_Timeline for the selected rows.' 'لاگ‌های صادرشده در 07_Events و ردیف‌های منتخب در 08_Timeline ذخیره شده‌اند.') -Open
  Grid 'latest' $(Select-Caption 'Recent records by channel' 'تازه‌ترین رکوردهای هر کانال') $preview @('UTC','Channel','RecordID','EventID','Action','Subject','Target','SourceAddress','LogonType','Domain','LogonID','SessionName') $(Select-Caption 'At most eight selected rows per channel. Correlate by host, UTC, channel and record ID.' 'حداکثر هشت ردیف منتخب از هر کانال. رکوردها را با میزبان، زمان UTC، کانال و شناسهٔ رکورد تطبیق دهید.')
  Grid 'scans' $(Select-Caption 'Scanner runs' 'اجراهای اسکنر') $runs @('Engine','Target','State','Exit','Result','Log','ErrorLog','Note') $(Select-Caption "Requested engine $Engine. Evidence mode skips the general scan. See process images separately. Review both logs under 09_Scan." "موتور درخواستی $Engine است. در حالت Evidence اسکن عمومی انجام نمی‌شود. نتیجهٔ پردازش‌ها جداست. هر دو لاگ را در 09_Scan بخوانید.")

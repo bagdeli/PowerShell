@@ -21,7 +21,7 @@
  'CTL.Newer','CTL.NoCache','CTL.NoReference','CaseFolder','CaseReport'
  'Channel.Application','Channel.Microsoft-Windows-GroupPolicy/Operational','Channel.Other','Channel.Security','Channel.Setup'
  'Channel.System','Check','Combined','Devices, storage and update configuration','Directory and controllers'
- 'Domain','DomainEngine','DomainReport','ESXi','Elevated'
+ 'ActiveDirectory','DCInventory','DCProbe','DCReport','Domain','DomainEngine','DomainReport','ESXi','Elevated'
  'Elevation','Event interpretation','Events','Expected group / Computer','Expected group / User'
  'ExportKit','Finalize archive','Host','HostEngine','HostManifest'
  'HostReport','Images','Interfaces, DC locators and DNS','Inventory','Menu'
@@ -74,7 +74,7 @@ function Write-RunEvent($State,$Step,$Issue=$null,[long]$Ms=-1,[int]$Code=-999,[
    if($err -is [ComponentModel.Win32Exception]){$line+=" win32=$($err.NativeErrorCode)"}
   }
   if($Step -eq 'Run' -and $State -eq 'START'){
-   $line+=" | suite=4.6.0 ps=$($PSVersionTable.PSVersion) os=$([Environment]::OSVersion.Version) bits=$([IntPtr]::Size*8) started=$([Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().Ticks)"
+   $line+=" | suite=4.7.0 ps=$($PSVersionTable.PSVersion) os=$([Environment]::OSVersion.Version) bits=$([IntPtr]::Size*8) started=$([Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().Ticks)"
   }
   if($Step -eq 'Plan' -and $Profile -in 'Quick','Deep' -and $Mode -in 'Evidence','Quick','Deep' -and $Engine -in 'Auto','ClamAV','Both','Defender' -and $ImageScan -in 'Off','SignQuick','SignDeep','Quick','Deep'){
    $line+=" | profile=$Profile days=$([int]$Days) budgetMiB=$([int]$LogBudgetMB) overrides=$([bool]$ChannelHours) mode=$Mode engine=$Engine images=$ImageScan onlineUpdates=$([bool]$OnlineUpdates)"

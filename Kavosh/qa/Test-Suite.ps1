@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-4.6.0"
+$root="$Build\KavoshSuite-4.7.0"
 . "$root\Modules\Suite.ps1"
 $exe=(Get-Process -Id $PID).Path
 $count=0
@@ -40,6 +40,9 @@ Confirm-Suite ($LASTEXITCODE -eq 0) 'verify'
  foreach($a in '0','366','','Q','1','','Y'){$answers.Enqueue($a)}
  $plan=Read-ForensicPlan $true $false
  Confirm-Suite ($plan.Days -eq 30 -and $plan.Budget -eq 2048 -and $plan.Mode -eq 'Quick' -and !$answers.Count) 'default offline with validation'
+ foreach($a in '','S','','Y'){$answers.Enqueue($a)}
+ $plan=Read-ForensicPlan $true $false
+ Confirm-Suite ($plan.Days -eq 30 -and $plan.Profile -eq 'Deep' -and $plan.Mode -eq 'Quick' -and $plan.Budget -eq 4096) 'balanced all channels targeted scan'
  foreach($a in '365','D','8192','y','Y'){$answers.Enqueue($a)}
  $plan=Read-ForensicPlan $true $true
  Confirm-Suite ($plan.Days -eq 365 -and $plan.Mode -eq 'Deep' -and $plan.Budget -eq 8192 -and $plan.Catalog) 'deep with CAB'
@@ -185,6 +188,15 @@ foreach($ext in '.html','.fa.html'){
  . "$root\Modules\Events.ps1"
  $rec=[pscustomobject]@{Id=1116;RecordId=47;TimeCreated=[datetime]::UtcNow;ProviderName='Other'}
  $rec|Add-Member ScriptMethod ToXml {'<Event><EventData><Data Name="Threat Name">test</Data><Data Name="SubjectUserName">demo</Data><Data Name="TargetUserName">account</Data></EventData></Event>'}
+ $sys='Microsoft-Windows-Sysmon/Operational'
+ $rec.Id=25
+ Confirm-Suite ($null -eq (DecodeEvent $rec $sys)) 'wrong Sysmon provider'
+ $rec.ProviderName='Microsoft-Windows-Sysmon'
+ Confirm-Suite ((DecodeEvent $rec $sys).Indicator -eq 'Process tampering') 'tampering'
+ Confirm-Suite ((Get-EventLead @{Image='C:\Tools\AnyDesk.exe'} $sys 1 $rec.ProviderName) -like 'Remote support*') 'remote support'
+ Confirm-Suite (!(Get-EventLead @{Image='C:\Tools\other.exe'} $sys 1 $rec.ProviderName)) 'ordinary process'
+ Confirm-Suite ((Get-EventLead @{AttributeLDAPDisplayName='msDS-KeyCredentialLink'} Security 5136 Microsoft-Windows-Security-Auditing) -like 'Sensitive*') 'directory changes'
+ $rec.Id=1116;$rec.ProviderName='Other'
  $chan='Microsoft-Windows-Windows Defender/Operational'
  Confirm-Suite ($null -eq (DecodeEvent $rec $chan)) 'provider mismatch'
  $rec.ProviderName='Microsoft-Windows-Windows Defender'

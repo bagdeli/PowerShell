@@ -1,7 +1,7 @@
 ﻿#requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-4.6.0"
+$root="$Build\KavoshSuite-4.7.0"
 . "$root\Modules\Maintenance.ps1"
 . "$root\Modules\Suite.ps1"
 . "$root\Modules\PatchOps.ps1"

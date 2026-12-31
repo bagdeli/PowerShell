@@ -96,7 +96,7 @@ function Test-EventMapping {
             $value = $node.Right.Expression.SafeGetValue()
             Set-Variable -Name $node.Left.VariablePath.UserPath -Value $value -Scope Local
         }
-        if ($node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -in 'Pick','DecodeEvent') {
+        if ($node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -in 'Pick','Get-EventLead','DecodeEvent') {
             . ([scriptblock]::Create($node.Extent.Text))
         }
     }
