@@ -1,5 +1,5 @@
 ﻿#requires -Version 5.1
-# Kavosh Windows Suite 5.0.1
+# Kavosh Windows Suite 5.1.0
 [CmdletBinding()]
 param(
  [ValidateSet('Menu','Compliance','Watch','ActiveDirectory','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration','Reports','Patches','Health','Pack','VerifyPack','Dashboard')][string]$Action='Menu',
@@ -37,7 +37,7 @@ try{
  if($Action -eq 'Status'){Show-RunStatus -Follow:$Follow;exit 0}
  if($Follow){throw 'Use -Follow with -Action Status.'}
 $menu=$Action -eq 'Menu' -or $ResumeMenu
-Write-Host 'Kavosh Windows Suite 5.0.1' -ForegroundColor Cyan
+Write-Host 'Kavosh Windows Suite 5.1.0' -ForegroundColor Cyan
 . "$base\Modules\Menu.ps1"
 if($Action -eq 'Migration'){Show-ServiceMigration $base;exit 0}
 if($Action -eq 'Menu'){
@@ -71,9 +71,12 @@ if($Action -eq 'Compliance'){
   if($choice -eq 'B'){$script:ExitStatus=0;exit 0}
   $Profile=if($choice -in 'G','D'){'Deep'}else{'Quick'}
   $IncludeDomain=$choice -eq 'G'
+  do{$answer=Read-Host 'Local log history target in days, 1-365 [30], B back'}until($answer -in 'B','' -or ($answer -match '^\d{1,3}$' -and [int]$answer -in 1..365))
+  if($answer -eq 'B'){$script:ExitStatus=0;exit 0}
+  if($answer){$Days=[int]$answer}
  }
  $reportPath=New-ReportFolder $base Compliance
- $script:ExitStatus=Invoke-ComplianceReview $reportPath $Profile ([bool]$IncludeDomain)
+ $script:ExitStatus=Invoke-ComplianceReview $reportPath $Profile ([bool]$IncludeDomain) $(if($Days){$Days}else{30})
  exit $script:ExitStatus
 }
 if($Action -eq 'ActiveDirectory'){
@@ -225,7 +228,7 @@ if($forensic){
  if($hasKit){
   Enter-RunStep VerifyKit
   $pin=Confirm-FieldKit $base $ApprovalFile
-  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 5.0.1 release.'}
+  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 5.1.0 release.'}
  }else{Read-TransferIndex $base Package.csv}
  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.7.0'){Write-Warning 'Older Ready kit. Extended forensic signals unavailable. Refresh with 9 on a connected PC.'}
  $Engine='ClamAV'
@@ -250,13 +253,13 @@ if($forensic){
 if($Action -eq 'Domain' -and ($Mode -ne 'Evidence' -or $OnlineUpdates -or $VerifyKB)){throw 'Use Combined or Host for antivirus or Windows Update options.'}
 [void](Get-LogSelections $ChannelHours ([datetime]::UtcNow))
 Write-RunEvent INFO Plan
-if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'5.0.1'){Write-Warning 'Older Ready engine. Refresh with 9 on a connected PC for endpoint and log capacity evidence.'}
+if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'5.1.0'){Write-Warning 'Older Ready engine. Refresh with 9 on a connected PC for endpoint and log capacity evidence.'}
 if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.8.0'){
  Write-Warning 'Older engine. Live scanner details and S/Y cancellation require a fresh 4.8.0 kit. Run 9 on the connected PC.'
 }
 Enter-RunStep CaseFolder
 if($Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.6.0'){
- Write-Warning 'Older kit. For replacement and bundle details run P from the 5.0.1 launcher or refresh the kit with 9.'
+ Write-Warning 'Older kit. For replacement and bundle details run P from the 5.1.0 launcher or refresh the kit with 9.'
 }
 $caseId=if($ResumeId){$ResumeId.Split('-')[-1]}else{[datetime]::UtcNow.ToString('yyyyMMddHHmmss')+[guid]::NewGuid().ToString('N').Substring(0,18)}
 $legacy=$Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.5.1'
