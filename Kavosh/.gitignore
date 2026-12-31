@@ -49,3 +49,8 @@ KavoshSuite-*/
 Kavosh-Offline-*/
 Approval/
 Catalog/
+
+Backups/
+Reports/
+*.mdb
+KavoshDhcpMigration-*/

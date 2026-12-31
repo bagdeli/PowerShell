@@ -1,8 +1,8 @@
 ﻿#requires -Version 5.1
-# Kavosh Windows Suite 4.4.0
+# Kavosh Windows Suite 4.5.0
 [CmdletBinding()]
 param(
- [ValidateSet('Menu','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic')][string]$Action='Menu',
+ [ValidateSet('Menu','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration')][string]$Action='Menu',
  [ValidateSet('Quick','Deep')][string]$Profile='Quick',
  [ValidateRange(1,365)][int]$Days,
  [ValidateRange(16,32768)][int]$LogBudgetMB=512,
@@ -30,27 +30,14 @@ try{
  if($Action -eq 'Status'){Show-RunStatus -Follow:$Follow;exit 0}
  if($Follow){throw 'Use -Follow with -Action Status.'}
 $menu=$Action -eq 'Menu' -or $ResumeMenu
-Write-Host 'Kavosh Windows Suite 4.4.0' -ForegroundColor Cyan
+Write-Host 'Kavosh Windows Suite 4.5.0' -ForegroundColor Cyan
+. "$base\Modules\Menu.ps1"
+if($Action -eq 'Migration'){Show-ServiceMigration $base;exit 0}
 if($Action -eq 'Menu'){
  while($true){
-  Write-Host ''
-  Write-Host 'Kavosh | Main menu' -ForegroundColor Cyan
-  Write-Host 'F  Offline forensics | choose days [30], scan depth and archive size' -ForegroundColor Cyan
-  Write-Host '0  Offline Quick on this computer (uses the prepared kit in this folder)'
-  Write-Host '1  Local Windows assessment and CA review (client or server)'
-  Write-Host '2  Combined Windows + domain and GPO assessment (uses internal network)'
-  Write-Host '3  Domain, GPO and membership only (uses internal network)'
-  Write-Host '4  Offline CA review only'
-  Write-Host '5  ESXi and vCenter review'
-  Write-Host '6  Local readiness and package check'
-  Write-Host '7  Updates and optional tools'
-  Write-Host '8  Show recent support logs'
-  Write-Host '9  Check and refresh offline tools in this folder (connected PC)'
-  $choice=Read-Host 'Choose F, 0-9 or Q to exit [6]'
-  if($null -eq $choice -or $choice -eq 'Q'){exit 0}
-  if(!$choice){$choice='6'}
-  if($choice -notmatch '^[0-9F]$'){Write-Host 'Invalid choice.';continue}
-  $selected=if($choice -eq 'F'){'Forensic'}else{@('Offline','Host','Combined','Domain','Trust','VMware','Check','Update','Status','Prepare')[[int]$choice]}
+  $route=Read-KavoshPage Home $base
+  if(!$route){exit 0}
+  $selected=$route.Action
   try{
    & $PSCommandPath -Action $selected -ResumeMenu
    if($LASTEXITCODE -eq 1){Write-Host 'This operation failed. Select another option or 8 for support logs.' -ForegroundColor Yellow}
@@ -148,7 +135,7 @@ if($forensic){
  if($hasKit){
   Enter-RunStep VerifyKit
   $pin=Confirm-FieldKit $base $ApprovalFile
-  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.4.0 release.'}
+  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.5.0 release.'}
  }else{Read-TransferIndex $base Package.csv}
  $Engine='ClamAV'
  $ImageScan=if($Mode -eq 'Evidence'){'Off'}else{$Mode}

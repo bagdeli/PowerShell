@@ -254,6 +254,9 @@ function New-FieldKit($Source){
  $ErrorActionPreference='Stop'
  Assert-PortableRoot $Source
  if(Test-Path -LiteralPath "$Source\Field.csv"){throw 'Prepare from the top-level application folder.'}
+ if((Test-Path -LiteralPath "$Source\Migration\DHCP\Backups") -or (Test-Path -LiteralPath "$Source\Migration\DHCP\Reports")){
+  Write-Warning 'Private DHCP data may be present. Transfer only a clean kit without private reports or backups.'
+ }
  if((Test-Path -LiteralPath "$Source\Results") -or (Test-Path -LiteralPath "$Source\Ready\Results")){throw 'This copy contains case evidence. Prepare from a clean application folder.'}
  . "$Source\ImageAudit.ps1"
  $cache=$null
@@ -494,20 +497,9 @@ function Save-SecurityCatalog($Root){
 function Show-KavoshUpdates($Base,$Root=$Base){
  $ErrorActionPreference='Stop'
  while($true){
-  Write-Host ''
-  Write-Host 'Kavosh | Updates and offline tools' -ForegroundColor Cyan
-  Write-Host 'A  Prepare ALL portable tools and the latest suite inside this application folder'
-  Write-Host 'I  Import last finished local preparation without downloading'
-  Write-Host '1  Check / refresh the portable kit      2  Refresh ClamAV'
-  Write-Host '3  Download Process Explorer            4  Update local Defender signatures'
-  Write-Host '5  Show prerequisites                   6  Open Process Explorer'
-  Write-Host '7  Download Microsoft scanners          8  Open Safety Scanner'
-  Write-Host '9  VMware requirements                  C  Download trusted and disallowed lists'
-  Write-Host 'R  Install optional RSAT locally        Z  Export CA-only ZIP'
-  Write-Host 'W  Refresh optional Microsoft offline security catalog (connected PC)'
-  Write-Host 'B  Back to previous menu                Q  Leave updates'
-  $answer=Read-Host 'Choose A, I, W, 1-9, C, R or Z [Enter = Back]'
-  if(!$answer -or $answer -in 'B','Q'){return}
+  $route=Read-KavoshPage Updates $Root
+  if(!$route){return}
+  $answer=$route.Key
   try{
    if($answer -eq 'W'){Save-SecurityCatalog $Root;continue}
    if($answer -notin 'A','I','1','2','3','4','5','6','7','8','9','C','R','Z'){Write-Host 'Invalid choice.';continue}
