@@ -1,4 +1,4 @@
-﻿# Kavosh Server Triage | KIRP 2.5.0
+﻿# Kavosh Server Triage | KIRP 2.6.0
 function EncodeHtml($value){[Net.WebUtility]::HtmlEncode([string]$value)}
 
 function Grid($Id,$Title,$Items,$Columns,$Hint,[switch]$Open){
@@ -14,6 +14,21 @@ function Grid($Id,$Title,$Items,$Columns,$Hint,[switch]$Open){
   $html.WriteLine('<tr>')
   foreach($col in $Columns){
    $cell=EncodeHtml $item.$col
+   if($Id -eq 'updates' -and $col -eq 'Catalog'){
+    $cell=@(foreach($kb in ($item.KB -split ', ')){
+     if($kb -cmatch '^KB[0-9]{4,10}$'){"<a target='_blank' rel='noopener noreferrer' href='https://www.catalog.update.microsoft.com/Search.aspx?q=$kb'>$kb</a>"}
+    }) -join ' | '
+   }
+   if($inPersian -and $Id -eq 'verification' -and $col -eq 'Result'){
+    $cell=switch($item.Result){
+     'Still offered' {'همچنان پیشنهاد می‌شود'}
+     'Installed record' {'سابقهٔ نصب موجود است'}
+     'Installed record, restart pending' {'سابقهٔ نصب موجود است و سیستم نیاز به راه‌اندازی مجدد دارد'}
+     'Not offered, installation unconfirmed' {'پیشنهاد نشده، نصب تأیید نشد'}
+     default {'نامشخص'}
+    }
+   }
+   if($Id -eq 'config' -and $col -eq 'NextStep'){$cell=EncodeHtml $advice[$item.NextStep]}
    if($Id -eq 'review' -and $col -in 'Title','NextStep'){$cell=EncodeHtml (Get-ReviewCaption $item $col)}
    if($Id -eq 'review' -and $col -eq 'Evidence' -and $inPersian){$cell=EncodeHtml $reviewFacts[$item.Code]}
    if($col -in 'State','Priority'){
@@ -91,7 +106,7 @@ function Publish([switch]$Simulated) {
  $warning='Counts refer to selected records only. Missing logs, audit settings, retention and clock offset can affect results. No automated compromise verdict.'
  $securityReport=Get-SecuritySummary
  $summaryData=[ordered]@{
-  Archive=$archive;ImageScan=$imageResult
+  Maintenance=$maintenance;Archive=$archive;ImageScan=$imageResult
   Tool='KIRP';DisplayName='Kavosh Server Triage';Version=$toolVersion;Schema=2;Case=$caseId;Mode=$Mode;EnginePreference=$Engine;Simulated=[bool]$Simulated
   StartUtc=$started.ToString('o');FromUtc=$from;ToUtc=$to;Days=$Days
   FailedOrPartial=$gaps;Skipped=$skipped;Empty=$empty;SuccessfulSources=$ok;SourceRows=$status.Count
@@ -158,7 +173,7 @@ function Publish([switch]$Simulated) {
 <header><div class="wrap top"><div class="brand"><img src="data:image/svg+xml;base64,$logo" alt="Kavosh"><div><strong>Kavosh Server Triage</strong><small>$(EncodeHtml $brand) &middot; v$toolVersion</small></div></div>
 <div class="stamp"><b>$stamp</b><br>$(EncodeHtml $caseId)</div></div></header>
 <div class="hero"><div class="wrap titlebar"><div><div class="over">$(Select-Caption "Windows Server &nbsp; / &nbsp; $(EncodeHtml $Mode) mode" "ویندوز سرور &nbsp; / &nbsp; حالت $(EncodeHtml $Mode)")</div><h1>$(EncodeHtml $machine)</h1><p>$(Select-Caption "$(EncodeHtml $os.Caption) &nbsp; / &nbsp; Build $(EncodeHtml $os.BuildNumber) &nbsp; / &nbsp; $Days days requested" "$(EncodeHtml $os.Caption) &nbsp; / &nbsp; ساخت $(EncodeHtml $os.BuildNumber) &nbsp; / &nbsp; بازهٔ درخواستی $Days روز")</p></div><div class="tools">$(New-LanguageLink 'Report.html')<button id="print">$(Select-Caption 'Print full report' 'چاپ گزارش کامل')</button></div></div></div>
-<nav><div class="wrap nav"><a href="#overview">$(Select-Caption 'Overview' 'نمای کلی')</a><a href="#review">$(Select-Caption 'Review' 'پیگیری')</a><a href="#accounts">$(Select-Caption 'Logons' 'ورودها')</a><a href="#tasks">$(Select-Caption 'Scheduled tasks' 'وظایف زمان‌بندی‌شده')</a><a href="#daily">$(Select-Caption 'Activity' 'فعالیت')</a><a href="#counts">$(Select-Caption 'Event counts' 'شمار رخدادها')</a><a href="#latest">$(Select-Caption 'Recent records' 'آخرین رکوردها')</a><a href="#scans">$(Select-Caption 'Scanners' 'اسکنرها')</a><a href="#roles">$(Select-Caption 'Server roles' 'نقش‌های سرور')</a><a href="#archive">$(Select-Caption 'Log archive' 'آرشیو لاگ')</a><a href="#coverage">$(Select-Caption 'Coverage' 'پوشش')</a></div></nav>
+<nav><div class="wrap nav"><a href="#overview">$(Select-Caption 'Overview' 'نمای کلی')</a><a href="#review">$(Select-Caption 'Review' 'پیگیری')</a><a href="#updates">$(Select-Caption 'Updates' 'وصله‌ها')</a><a href="#access">$(Select-Caption 'Access' 'دسترسی‌ها')</a><a href="#accounts">$(Select-Caption 'Logons' 'ورودها')</a><a href="#tasks">$(Select-Caption 'Scheduled tasks' 'وظایف زمان‌بندی‌شده')</a><a href="#daily">$(Select-Caption 'Activity' 'فعالیت')</a><a href="#counts">$(Select-Caption 'Event counts' 'شمار رخدادها')</a><a href="#latest">$(Select-Caption 'Recent records' 'آخرین رکوردها')</a><a href="#scans">$(Select-Caption 'Scanners' 'اسکنرها')</a><a href="#roles">$(Select-Caption 'Server roles' 'نقش‌های سرور')</a><a href="#archive">$(Select-Caption 'Log archive' 'آرشیو لاگ')</a><a href="#coverage">$(Select-Caption 'Coverage' 'پوشش')</a></div></nav>
 <main id="overview" class="wrap"><div class="stats">$metrics</div>
 $(New-ArchiveSummary $archive $imageResult)
 <div class="pair"><div class="focus"><div class="label">$(Select-Caption 'Review priorities' 'اولویت‌های بررسی')</div><h2>$label</h2><p>$(Select-Caption "$($review.Count) review items &middot; Scanner reviews $scanReview" "$($review.Count) مورد برای پیگیری &middot; $scanReview اسکن نیازمند بررسی")</p><ol>$($priority -join '')</ol></div>
@@ -170,6 +185,28 @@ $(New-ArchiveSummary $archive $imageResult)
 <section data-group>
 "@)
  Grid 'review' $(Select-Caption 'Evidence and next steps' 'شواهد و گام‌های بعدی') $review @('Priority','Title','Evidence','NextStep','Code') $(Select-Caption 'Review the source records and the collection window before acting.' 'پیش از اقدام، اصل رکوردها و بازهٔ گردآوری را بررسی کنید.') -Open
+ $advice=@{
+  Detection=Select-Caption 'Check the original detection, affected file and remediation outcome in Detections.txt.' 'تشخیص اصلی، فایل درگیر و نتیجهٔ اقدام را در Detections.txt بررسی کنید.'
+  Grant=Select-Caption 'Confirm the actor and approval for this group grant. Check current membership and later removals.' 'عامل و مجوز افزودن عضو را با تغییرات بعدی و عضویت فعلی تطبیق دهید.'
+  Firewall=Select-Caption 'Check the active network and restore approved firewall policy.' 'پروفایل فعال و سیاست مصوب دیوارهٔ آتش را بررسی کنید.'
+  Protection=Select-Caption 'Confirm the approved antivirus is active.' 'فعال بودن آنتی‌ویروس مورد تأیید را بررسی کنید.'
+  Definitions=Select-Caption 'Check signature age and update on an approved connection.' 'عمر امضاها را بررسی و از منبع مجاز به‌روز کنید.'
+  SMB=Select-Caption 'Check dependencies before retiring SMBv1.' 'پیش از غیرفعال‌سازی SMBv1 وابستگی‌ها را بررسی کنید.'
+  NLA=Select-Caption 'Check effective RDP policy and require NLA where supported.' 'سیاست مؤثر RDP و الزام NLA را در دستگاه‌های سازگار بررسی کنید.'
+  Launch=Select-Caption 'Verify file origin, signature, permissions and change approval.' 'منبع فایل، امضا، مجوزها و تأیید تغییر را بررسی کنید.'
+  Account=Select-Caption 'Confirm account ownership, password policy and business need.' 'مالک حساب، نیاز به دسترسی و سیاست رمز را بررسی کنید.'
+  WMI=Select-Caption 'Match the WMI consumer to its filter and approved management software.' 'مصرف‌کنندهٔ WMI را با فیلتر و نرم‌افزار مدیریتی مجاز تطبیق دهید.'
+  Exclusion=Select-Caption 'Verify the exception owner, scope and expiration.' 'مالک استثنا، محدوده و تاریخ انقضا را بررسی کنید.'
+ }
+ if($maintenance){
+  $hint=Select-Caption 'Use the configured service first. Verify KB, OS, architecture, applicability and prerequisites before manual installation. Reboot when required, then repeat online with the KB numbers. An empty list cannot establish full coverage.' 'ابتدا از سرویس به‌روزرسانی سازمان استفاده کنید. پیش از نصب دستی، شمارهٔ KB، نسخه، معماری و پیش‌نیازها را تطبیق دهید. در صورت نیاز راه‌اندازی مجدد کنید و بررسی آنلاین را با شماره‌های KB تکرار کنید. فهرست خالی به معنی پوشش کامل نیست.'
+  if($maintenance.Legacy){$hint+=Select-Caption ' Server 2012 / R2 standard ESU ended on 2026-10-13. Plan migration.' ' دورهٔ عادی ESU سرور ۲۰۱۲ و R2 در ۱۳ اکتبر ۲۰۲۶ پایان یافت. برای مهاجرت برنامه‌ریزی کنید.'}
+  Grid 'update-state' $(Select-Caption 'Windows Update coverage' 'پوشش به‌روزرسانی ویندوز') ([pscustomobject]$maintenance) @('State','Source','CheckedUtc','OS','Build','Reboot','Detail') $hint -Open
+  Grid 'updates' $(Select-Caption 'Applicable software updates' 'به‌روزرسانی‌های قابل اعمال') $maintenance.Pending @('Catalog','Title','Severity','Category','Optional','Hidden','Downloaded','LastRevisionUtc','Revision','UpdateID') $(Select-Caption 'KB links open the Microsoft Update Catalog. Optional and hidden items require review. The date describes metadata revision. A cached result may be stale.' 'پیوند KB کاتالوگ مایکروسافت را باز می‌کند. موارد اختیاری و پنهان را بررسی کنید. تاریخ مربوط به بازبینی اطلاعات بسته است. نتایج محلی ممکن است قدیمی باشند.') -Open
+  Grid 'verification' $(Select-Caption 'Post-installation check' 'بررسی پس از نصب') $maintenance.Verification @('KB','Result','Offered','InstalledRecord') $(Select-Caption 'An update can disappear through supersedence or policy changes. Confirm installation independently.' 'جایگزینی بسته یا تغییر سیاست ممکن است باعث حذف آن از پیشنهادها شود. ثبت نصب را جداگانه بررسی کنید.') -Open
+  Grid 'config' $(Select-Caption 'Configuration and persistence review' 'بررسی تنظیمات و ماندگاری دسترسی') $maintenance.Review @('State','Area','Item','Value','NextStep') $(Select-Caption 'Review leads against approved changes. Legitimate management software can produce these observations.' 'موارد را با تغییرات مجاز تطبیق دهید. نرم‌افزارهای مدیریتی معتبر هم ممکن است این نشانه‌ها را ایجاد کنند.') -Open
+  Grid 'access' $(Select-Caption 'Local administrative and remote access' 'دسترسی مدیریتی و راه‌دور محلی') $maintenance.Members @('Group','Account','GroupSid') $(Select-Caption 'Direct local members only. Check group changes, account creation and recent logons. Review domain and nested access separately.' 'فقط اعضای مستقیم محلی. تغییر گروه، ساخت حساب و ورود اخیر را بررسی کنید. دسترسی دامنه و گروه‌های تو‌در‌تو را جدا بررسی کنید.')
+ }
  $points=@(foreach($text in $notes){[pscustomobject]@{Observation=$text}})
  Grid 'observations' $(Select-Caption 'Collection notes' 'یادداشت‌های گردآوری') $points @('Observation') '' -Open
  Grid 'audit' $(Select-Caption 'Log clearing and account activity' 'پاک شدن لاگ و تغییرات حساب‌ها') $archive.Audit @('UTC','Host','EventID','Action','Outcome','Actor','ActorDomain','ActorSID','LogonID','Target','TargetDomain','TargetSID','MemberSID','PreviousName','NewName','Channel','RecordID','Provider') $(Select-Caption 'The actor is the recorded security principal. Confirm session and SID before attributing an action. This view is bounded. Review Audit-Security.csv and Audit-System.csv for all extracted rows.' 'عامل، هویت ثبت‌شده در رخداد است. پیش از انتساب به یک شخص، شناسه و نشست را تطبیق دهید. فهرست کامل رکوردهای استخراج‌شده در فایل‌های Audit-Security.csv و Audit-System.csv است.') -Open

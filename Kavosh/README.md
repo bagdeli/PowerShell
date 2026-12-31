@@ -4,10 +4,10 @@
 
 | ابزار | راهنمای اجرا | راهنمای تحلیل و AI | دریافت نسخهٔ حاضر |
 |---|---|---|---|
-| Kavosh Server Triage 2.5.0 | [ثبت و تأیید شواهد سرور](Server-Triage/README.md) | [محدودیت‌ها و تفسیر رویداد](Server-Triage/AGENTS.md) | [KIRP ZIP](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.4.0/KIRP-2.5.0.zip) |
-| Kavosh Domain Doctor 3.4.0 | [دامنه، عضویت و GPO](Domain-Doctor/README.md) | [تحلیل گزارش‌ها](Domain-Doctor/AGENTS.md) | [Domain Doctor ZIP](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.4.0/DomainDoctor-3.4.0.zip) |
+| Kavosh Server Triage 2.6.0 | [ثبت و تأیید شواهد سرور](Server-Triage/README.md) | [محدودیت‌ها و تفسیر رویداد](Server-Triage/AGENTS.md) | [KIRP ZIP](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.5.0/KIRP-2.6.0.zip) |
+| Kavosh Domain Doctor 3.4.0 | [دامنه، عضویت و GPO](Domain-Doctor/README.md) | [تحلیل گزارش‌ها](Domain-Doctor/AGENTS.md) | [Domain Doctor ZIP](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.5.0/DomainDoctor-3.4.0.zip) |
 
-[هش فایل‌های انتشار](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.4.0/SHA256SUMS.txt) را کنترل کنید. اگر سیاست سازمان به تأیید مستقل نیاز دارد، هش مصوب را از مسیر دیگری دریافت کنید. فایل‌ها امضای Authenticode ندارند. برای کار در محیط حساس، نسخه را ابتدا در آزمایشگاه و تحت سیاست اجرای همان سازمان اعتبارسنجی کنید.
+[هش فایل‌های انتشار](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.5.0/SHA256SUMS.txt) را کنترل کنید. اگر سیاست سازمان به تأیید مستقل نیاز دارد، هش مصوب را از مسیر دیگری دریافت کنید. فایل‌ها امضای Authenticode ندارند. برای کار در محیط حساس، نسخه را ابتدا در آزمایشگاه و تحت سیاست اجرای همان سازمان اعتبارسنجی کنید.
 
 هر دو ابزار گزارش فارسی و انگلیسی، آرشیو فشردهٔ قابل تأیید، بازهٔ جداگانه برای هر کانال، نمایش گسترهٔ واقعی Security، ثبت عامل و هدف رخدادها و اسکن اختیاری آفلاین فایل‌های پردازش دارند. [گزارش فارسی سرور](Server-Triage/examples/Example-Report.fa.html) و [گزارش فارسی دامنه](Domain-Doctor/examples/Example-Report.fa.html) را کنار نمونهٔ انگلیسی نگه دارید. راهنمای هر ابزار شامل تنظیمات سریع، عمیق و پیشرفته است.
 

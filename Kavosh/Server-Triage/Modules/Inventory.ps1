@@ -28,7 +28,7 @@ Snapshot '05_Software/Installed' {
  });$apps
 }
 Snapshot '05_Software/Drivers' {Get-CimInstance Win32_SystemDriver | Select-Object Name,PathName,StartMode,State,ServiceType}
-Snapshot '05_Software/Startup' {Get-CimInstance Win32_StartupCommand | Select-Object Name,Location,User,Command}
+Snapshot '05_Software/Startup' {$script:startupApps=@(Get-CimInstance Win32_StartupCommand | Select-Object Name,Location,User,Command);$startupApps}
 Snapshot '05_Software/Tasks' {Get-ScheduledTask | ForEach-Object {
  $item=Read-TaskReview $_
  [void]$securityView.Tasks.Add($item)
@@ -43,13 +43,8 @@ Snapshot '05_Software/UpdateHistory' {
  $session=New-Object -ComObject Microsoft.Update.Session;$search=$session.CreateUpdateSearcher();$search.Online=$false
  $total=$search.GetTotalHistoryCount();if($total){$search.QueryHistory(0,$total) | Select-Object Date,Title,ResultCode,HResult,Operation}
 }
-Snapshot '05_Software/CachedMissing' {
- $session=New-Object -ComObject Microsoft.Update.Session;$search=$session.CreateUpdateSearcher();$search.Online=$false
- $result=$search.Search("IsInstalled=0 and Type='Software'");if($result.ResultCode -ne 2){throw "Cache result $($result.ResultCode)"}
- foreach($update in $result.Updates){[pscustomobject]@{Title=$update.Title;KB=($update.KBArticleIDs -join ',');Severity=$update.MsrcSeverity}}
-}
 if($os.ProductType -ne 2){
- Snapshot '03_Identity/LocalAccounts' {Get-CimInstance Win32_UserAccount -Filter 'LocalAccount=True' | Select-Object Name,SID,Disabled,Lockout,PasswordRequired,PasswordExpires}
+ Snapshot '03_Identity/LocalAccounts' {$script:localUsers=@(Get-CimInstance Win32_UserAccount -Filter 'LocalAccount=True' | Select-Object Name,SID,Disabled,Lockout,PasswordRequired,PasswordExpires);$localUsers}
  Snapshot '03_Identity/LocalGroups' {Get-CimInstance Win32_Group -Filter 'LocalAccount=True' | Select-Object Name,SID,Description}
  foreach($rid in 544,555,580){Snapshot "03_Identity/Group-$rid" {
   $group=Get-CimInstance Win32_Group -Filter "LocalAccount=True AND SID='S-1-5-32-$rid'"
@@ -65,7 +60,10 @@ Native '04_Security/ComputerGPO' 'gpresult.exe' @('/scope','computer','/z')
 Snapshot '04_Security/Firewall' {$script:fw=@(Get-NetFirewallProfile -PolicyStore ActiveStore | Select-Object Name,Enabled,DefaultInboundAction,DefaultOutboundAction,LogBlocked,LogAllowed,LogFileName);$fw}
 Native '04_Security/FirewallRules' 'netsh.exe' @('advfirewall','firewall','show','rule','name=all','verbose')
 Snapshot '04_Security/Defender' {$script:def=Get-MpComputerStatus | Select-Object AMProductVersion,AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion,AntivirusSignatureLastUpdated,IsTamperProtected,FullScanEndTime,QuickScanEndTime;$def}
-Snapshot '04_Security/Detections' {Get-MpThreatDetection | Select-Object ThreatID,InitialDetectionTime,ActionSuccess,Resources,ProcessName}
+Snapshot '04_Security/Detections' {
+ $script:threats=@(Get-MpThreatDetection | Select-Object ThreatID,InitialDetectionTime,ActionSuccess,Resources,ProcessName)
+ $threats
+}
 Snapshot '04_Security/BitLocker' {Get-CimInstance -Namespace 'root/cimv2/Security/MicrosoftVolumeEncryption' -ClassName Win32_EncryptableVolume | Select-Object DriveLetter,ProtectionStatus,ConversionStatus,EncryptionMethod}
 Snapshot '04_Security/SecureBoot' {Confirm-SecureBootUEFI}
 Snapshot '04_Security/TPM' {Get-Tpm | Select-Object TpmPresent,TpmReady,TpmEnabled,TpmActivated,LockedOut}

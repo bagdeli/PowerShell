@@ -14,8 +14,8 @@ $utf8=New-Object Text.UTF8Encoding($false)
 $common=@('Test-KavoshArchive.ps1','LogArchive.ps1','ImageAudit.ps1','Prepare-Offline.ps1','LICENSE','README.md','AGENTS.md','Tool.json','Test-KavoshReport.ps1','Update.cmd','Update-Kavosh.ps1','THIRD-PARTY.md')
 $packages=[ordered]@{
  'Server-Triage'=$common+@(
-   'Case-Record.txt','Start Server Triage.cmd','Run.cmd','assets/Kavosh.svg','assets/ReportLanguage.ps1','assets/fa.json','assets/report.css','assets/report.js','examples/Example-Report.html','examples/Example-Report.fa.html','Collect.ps1','Verify.ps1',
-   'Modules/Core.ps1','Modules/Events.ps1','Modules/Inventory.ps1','Modules/Report.ps1','Modules/Roles.ps1','Modules/Scan.ps1')
+   'ScannerTools.ps1','Case-Record.txt','Start Server Triage.cmd','Run.cmd','assets/Kavosh.svg','assets/ReportLanguage.ps1','assets/fa.json','assets/report.css','assets/report.js','examples/Example-Report.html','examples/Example-Report.fa.html','Collect.ps1','Verify.ps1',
+   'Modules/Core.ps1','Modules/Maintenance.ps1','Modules/Events.ps1','Modules/Inventory.ps1','Modules/Report.ps1','Modules/Roles.ps1','Modules/Scan.ps1')
  'Domain-Doctor'=$common+@(
    'Check Membership.cmd','Report Only.cmd','Start Domain Doctor.cmd','Start GPO Doctor.cmd','Invoke-KavoshDomainDoctor.ps1','Invoke-KavoshGpoDoctor.ps1',
    'assets/Kavosh.svg','assets/ReportLanguage.ps1','assets/fa.json','assets/report.css','assets/report.js',

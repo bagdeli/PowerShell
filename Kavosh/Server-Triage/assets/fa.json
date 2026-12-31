@@ -1,5 +1,18 @@
 {
   "columns": {
+    "Catalog": "دریافت از مایکروسافت",
+    "OS": "سیستم عامل",
+    "CheckedUtc": "زمان بررسی UTC",
+    "Reboot": "نیاز به راه‌اندازی مجدد",
+    "Category": "دسته‌بندی",
+    "Severity": "شدت",
+    "Optional": "اختیاری",
+    "Downloaded": "دریافت شده",
+    "LastRevisionUtc": "آخرین بازبینی UTC",
+    "Revision": "بازبینی",
+    "UpdateID": "شناسه به‌روزرسانی",
+    "Offered": "تعداد پیشنهادهای فعلی",
+    "InstalledRecord": "سابقهٔ نصب",
     "Workstation": "ایستگاه کاری",
     "Auth": "روش احراز هویت",
     "TargetLogonId": "شناسه ورود",

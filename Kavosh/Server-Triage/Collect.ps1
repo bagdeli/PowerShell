@@ -1,11 +1,12 @@
 ﻿#requires -Version 3.0
-# Prepared by Kavosh Etela'at Radin Parsian | KIRP 2.5.0
+# Prepared by Kavosh Etela'at Radin Parsian | KIRP 2.6.0
 [CmdletBinding()]
 param([Alias('Profile')][ValidateSet('Quick','Deep')][string]$CollectionProfile='Deep',
     [ValidateRange(16,32768)][int]$LogBudgetMB=512,
     [ValidatePattern('^[^"\r\n]*$')][string]$ChannelHours='',
     [ValidateSet('Off','Quick','Deep','SignQuick','SignDeep')][string]$ImageScan='Off',
-    [switch]$Interactive,[switch]$CheckPlatform,
+    [switch]$Interactive,[switch]$CheckPlatform,[switch]$OnlineUpdates,
+    [ValidatePattern('^(KB)?[0-9]{4,10}(,(KB)?[0-9]{4,10})*$')][string]$VerifyKB,
     [ValidateRange(1,3650)][int]$Days=30,[ValidateSet('Evidence','Quick','Deep')][string]$Mode='Evidence',[ValidateSet('Auto','Defender','ClamAV','Both')][string]$Engine='Auto',[ValidatePattern('^[0-9a-fA-F]{64}$')][string]$OfflineHash,[switch]$Elevated)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
@@ -61,13 +62,15 @@ try {
   Write-Host 'Administrator privileges required. Approve the Windows UAC prompt.'
   $extra=if($OfflineHash){' -OfflineHash '+$OfflineHash}else{''}
   if($Interactive){$extra+=' -Interactive'}
+  if($OnlineUpdates){$extra+=' -OnlineUpdates'}
+  if($VerifyKB){$extra+=' -VerifyKB '+$VerifyKB}
   $extra+=' -Profile '+$CollectionProfile+' -ImageScan '+$ImageScan+' -LogBudgetMB '+$LogBudgetMB
   if($ChannelHours){$extra+=' -ChannelHours "'+$ChannelHours+'"'}
   try{$child=Start-Process -FilePath (Get-Process -Id $PID).Path -Verb RunAs -ArgumentList ('-NoProfile -File "{0}" -Days {1} -Mode {2} -Engine {3} -Elevated{4}' -f $me,$Days,$Mode,$Engine,$extra) -PassThru -Wait}
   catch{throw ('Elevation cancelled or unavailable. Run from an elevated Windows PowerShell console. '+$_.Exception.Message)}
   exit $child.ExitCode
  }
- foreach($moduleName in 'Core','Inventory','Roles','Events','Scan','Report'){
+ foreach($moduleName in 'Core','Maintenance','Inventory','Roles','Events','Scan','Report'){
   if(!(Test-Path -LiteralPath "$base\Modules\$moduleName.ps1" -PathType Leaf)){throw "Missing module: $moduleName. Extract the entire package."}
  }
  foreach($asset in 'report.css','report.js','Kavosh.svg','ReportLanguage.ps1','fa.json'){
@@ -76,6 +79,19 @@ try {
  . "$base\LogArchive.ps1"
  . "$base\ImageAudit.ps1"
  if($Interactive){
+  Write-Host 'Windows updates: check the configured update service (Windows Update or WSUS). No installation.'
+  if(!$OnlineUpdates){$OnlineUpdates=(Read-Host 'Check online for current applicable updates? [y/N, Enter = local cache]') -eq 'y'}
+  if($OnlineUpdates -and !$VerifyKB){
+   do{
+    $kbInput=([string](Read-Host 'Recheck installed KB numbers, comma separated [Enter = no previous list]')).Trim().Replace(' ','')
+    $validKB=!$kbInput -or $kbInput -match '^(KB)?[0-9]{4,10}(,(KB)?[0-9]{4,10})*$'
+    if(!$validKB){Write-Host 'Use KB numbers only, separated by commas.'}
+   }until($validKB)
+   if($kbInput){$VerifyKB=$kbInput}
+  }
+ }
+ if($Interactive){
+  Write-Host 'For both antivirus engines choose Q or D for the additional scan, then B. Autorunsc runs with general scans if installed.'
   $plan=Read-CollectionPlan $Days $LogBudgetMB 3650 -ServerTool -Approved $OfflineHash
   if(!$plan){Write-Host 'Cancelled.';exit 0}
   $CollectionProfile=$plan.Profile;$LogBudgetMB=$plan.Budget;$ChannelHours=$plan.Hours
@@ -84,7 +100,7 @@ try {
  }
  [void](Get-LogSelections $ChannelHours ([datetime]::UtcNow))
  $archive=$null;$imageResult=$null
- $toolVersion='2.5.0'
+ $toolVersion='2.6.0'
  $machine=$env:COMPUTERNAME
  $started=[DateTime]::UtcNow
  $since=$started.AddDays(-$Days)
@@ -107,6 +123,8 @@ try {
   [void][IO.Directory]::CreateDirectory((Join-Path $root $d))
  }
  . "$base\Modules\Core.ps1"
+ . "$base\Modules\Maintenance.ps1"
+ $maintenance=New-MaintenanceState
  $securityView=New-SecurityView
  Log "START $brand | KIRP $toolVersion | $caseId | Operator: $($principal.Identity.Name) | PS $($PSVersionTable.PSVersion) | timeline since $($since.ToString('o'))"
  Write-Host "Evidence directory: $root"
@@ -117,6 +135,11 @@ try {
  $leads=New-Object Collections.ArrayList
  $scanReview=0
  $scanDir=Join-Path $root '09_Scan'
+ if($Mode -ne 'Evidence'){
+  try{Invoke-StartupInventory}catch{Mark 'Autorunsc' PARTIAL 0 $_.Exception.Message}
+ }
+ try{Read-AccessReview}catch{Mark 'Access review' PARTIAL 0 $_.Exception.Message}
+ try{Invoke-PatchCheck}catch{Mark 'Update assessment' PARTIAL 0 $_.Exception.Message}
  Log "Mode: $Mode | Engine preference: $Engine"
  try{. "$base\Modules\Scan.ps1"; Invoke-Triage}catch{Mark 'Scan' ERROR 0 $_.Exception.Message}
  if($ImageScan -ne 'Off'){

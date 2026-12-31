@@ -31,7 +31,7 @@ try {
     $scanDir=(New-Item -Path "$root\09_Scan" -ItemType Directory).FullName
     . "$base\LogArchive.ps1"
     . "$base\ImageAudit.ps1"
-    foreach($part in 'Core','Scan','Report'){. "$base\Modules\$part.ps1"}
+    foreach($part in 'Core','Scan','Maintenance','Report'){. "$base\Modules\$part.ps1"}
     $securityView=New-SecurityView
     foreach($seq in 8,9,2){
         Add-SecurityObservation ([pscustomobject]@{Channel='Security';EventID=4624;LogonType='2';Target='fixture';UTC='2026-01-02T00:00:00Z';RecordID=$seq;TargetSID='S-1-5-21-99'})
@@ -163,6 +163,21 @@ try {
     $task.TaskName='Unavailable'
     Assert-Render ((Read-TaskReview $task).Flags -match 'InfoUnavailable') 'Runtime access denied'
     $fw=@(@{Name='Domain';Enabled=$true});$rdp=@{fDenyTSConnections=0}
+    $maintenance=New-MaintenanceState
+    $maintenance.State='Cached';$maintenance.Source='Local cache (simulated)';$maintenance.OS=$os.Caption
+    $maintenance.CheckedUtc=$to;$maintenance.Build=$os.Version;$maintenance.Reboot=$true
+    $fakeUpdate=@{Title='Example cumulative update (simulated)';KBArticleIDs=@('0000001','KB0000002','ignored"><svg>');Identity=@{UpdateID='example';RevisionNumber=4};MsrcSeverity='Important';BrowseOnly=$false;IsHidden=$false;IsDownloaded=$false}
+    $maintenance.Pending=@(Convert-PatchRow $fakeUpdate)
+    Assert-Render ($maintenance.Pending[0].KB -eq 'KB0000001, KB0000002' -and !$maintenance.Pending[0].Catalog.Contains('svg')) 'Only numeric KB identifiers are linked'
+    $maintenance.Verification=@(Compare-KBState '0000001,KB0000003,0000004' $maintenance.Pending @('KB0000003') $true $true)
+    Assert-Render ($maintenance.Verification[0].Result -eq 'Still offered' -and $maintenance.Verification[1].Result -like '*restart pending' -and $maintenance.Verification[2].Result -like '*unconfirmed') 'Pending, restart and supersedence uncertainty'
+    Assert-Render ((Compare-KBState '1234567' @() @() $false $false).Result -eq 'Unknown') 'Cache or failed search cannot prove installation'
+    $smb=@{EnableSMB1Protocol=$true};$rdp=$null
+    $localUsers=@(@{Name='guest-demo';SID='S-1-5-21-99-501';Disabled=$false})
+    Test-ProtectionSettings
+    Assert-Render ($maintenance.Review.Count -eq 3) 'Task path, active guest and SMBv1 review'
+    $rdp=@{fDenyTSConnections=0}
+    [void]$maintenance.Members.Add([pscustomobject]@{Group='Administrators';GroupSid='S-1-5-32-544';Account='EXAMPLE\ops-demo'})
     Publish -Simulated
     $demo=[IO.File]::ReadAllText("$root\Summary.json")|ConvertFrom-Json
     $page=[IO.File]::ReadAllText("$root\Report.html")
@@ -170,6 +185,7 @@ try {
     Assert-Render ($fa.Contains('lang="fa" dir="rtl"') -and $fa.Contains('ورودهای ناموفق') -and $fa.Contains('بررسی کمبود شواهد')) 'Persian direction and triage guidance'
     Assert-Render ($fa.Contains("$total رکورد در 14 روز") -and $fa.Contains('70 رخداد منتخب')) 'Persian activity and failure counts'
     Assert-Render ($fa.Contains("href='Report.html'") -and $page.Contains("href='Report.fa.html'")) 'Language navigation both ways'
+    Assert-Render ($fa.Contains('پوشش به‌روزرسانی ویندوز') -and $page.Contains('https://www.catalog.update.microsoft.com/Search.aspx?q=KB0000001') -and $fa.Contains('guest-demo')) 'Both maintenance panels and approved links'
     $v=$demo.SecurityReview
     Assert-Render ($v.Accounts[0].RecordID -eq 1748 -and $v.Interactive.Count -eq 30 -and $v.Accounts[0].Occurrences -eq $v.Totals.Interactive) 'Latest per user and bounded history'
     Assert-Render ($v.Failed.Count -eq 30 -and $v.Totals.Failed -eq 70 -and $v.Other[0].LogonType -eq '3') 'Logon classes separated'

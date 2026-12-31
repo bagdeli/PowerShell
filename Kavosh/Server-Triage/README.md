@@ -1,4 +1,4 @@
-# Kavosh Server Triage | KIRP 2.5.0
+# Kavosh Server Triage | KIRP 2.6.0
 Kavosh Etela'at Radin Parsian • Treat collected evidence as confidential.
 
 برای ثبت شواهد سرور، ابتدا بخش [پیش از اجرا](#before-running) را بخوانید. حالت پیش‌فرض فقط شواهد را جمع‌آوری می‌کند. برای تحلیل پروندهٔ موجود به [راهنمای تحلیل](AGENTS.md) مراجعه کنید.
@@ -166,3 +166,26 @@ Microsoft references include [4624](https://learn.microsoft.com/en-us/windows/se
 برای بررسی دستی، Update.cmd گزینهٔ ۳ را روی ایستگاه مورد اعتماد اجرا کنید و پوشهٔ Optional را همراه نسخهٔ مربوط نگه دارید. گزینهٔ ۶ یا P در منوی گردآوری Process Explorer را باز می‌کند. گزینهٔ Options > Verify Image Signatures و ستون Verified Signer را بررسی کنید. نتیجهٔ این پنجره وارد گزارش نمی‌شود. برای اسکن آنتی‌ویروس آفلاین، Q یا D از کیت و رسید خودکار استفاده می‌کند.
 
 Use -ImageScan SignQuick or SignDeep for Windows signature checks. P opens the optional Microsoft GUI. Q and D use ClamAV. Keep Optional and all evidence private.
+
+## بررسی وصله‌ها و دسترسی‌ها در نسخهٔ ۲.۶
+
+برای جست‌وجوی تازه در شروع برنامه به پرسش Windows Update پاسخ Y بدهید. برنامه از سرویس تنظیم‌شدهٔ خود سرور (از جمله WSUS سازمان) می‌پرسد. Enter فقط حافظهٔ محلی را بررسی می‌کند. در نخستین جست‌وجو فهرست KB را خالی بگذارید. این جست‌وجو پچ نصب نمی‌کند و سرویس سازمان را دور نمی‌زند.
+
+۱. در گزارش، ابتدا زمان، منبع، وضعیت جست‌وجو و نیاز به راه‌اندازی مجدد را بخوانید. حالت Cached و وضعیت ERROR یا PARTIAL برای تأیید تازگی کافی نیستند. جست‌وجو پس از ۳۰۰ ثانیه متوقف می‌شود. در صورت خطا دسترسی به منبع و سیاست‌های WSUS را بررسی کنید.
+۲. جدول به‌روزرسانی‌ها پیشنهادهای نرم‌افزاری قابل اعمال را نشان می‌دهد. موارد اختیاری و پنهان را با سیاست سازمان تطبیق دهید. پیوند هر KB جست‌وجوی کاتالوگ رسمی Microsoft را باز می‌کند. عنوان، معماری x64، نسخهٔ دقیق ویندوز، پیش‌نیاز نصب و توضیحات همان KB را بررسی کنید. اگر KB ارائه نشد از شناسهٔ UpdateID و منبع سازمان استفاده کنید. در منبع مدیریت‌شده فقط به‌روزرسانی‌هایی دیده می‌شوند که آن منبع ارائه می‌دهد.
+۳. پس از تهیهٔ پشتیبان و تأیید تغییر، از سرویس سازمان یا بستهٔ امضاشدهٔ سازگار استفاده کنید. پس از نصب و راه‌اندازی مجدد موردنیاز، دوباره جست‌وجوی آنلاین را اجرا و شماره‌های مرحلهٔ قبل را با ویرگول وارد کنید. فهرست قبلی در 05_Software/Updates-Pending.csv و نتیجهٔ جدید در Updates-Verification.csv همان اجرای جدید است. نبود پیشنهاد به‌تنهایی نصب را ثابت نمی‌کند. جایگزینی بسته، تغییر سیاست یا تغییر دسترسی به سرویس را در نظر بگیرید.
+۴. دورهٔ سه‌سالهٔ ESU برای ۲۰۱۲ و ۲۰۱۲ R2 در ۱۳ اکتبر ۲۰۲۶ پایان یافت. برای این سامانه‌ها مهاجرت را در اولویت بگذارید. این گزارش وضعیت تمام نرم‌افزارهای ثالث یا فهرست کامل CVE را تعیین نمی‌کند.
+
+### آماده‌سازی و اسکن
+
+در Update.cmd روی ایستگاه مطمئن و متصل با Windows PowerShell 5.1، گزینهٔ ۷ برای دریافت بسته‌های x64 مایکروسافت و گزینهٔ ۲ برای ساخت کیت ClamAV است. خروجی دانلود مایکروسافت در Optional/Microsoft شامل نسخه، آدرس، زمان و SHA256 است. پیش از اجرا امضای مایکروسافت بررسی می‌شود. پوشهٔ Optional را همراه مجوزها نگه دارید. برای Defender نصب‌شده و سازگار، گزینهٔ ۴ از منبع تنظیم‌شدهٔ دستگاه امضاها را به‌روز می‌کند. بستهٔ mpam-fe.exe فقط دادهٔ امنیتی است. آن را پس از تطبیق محصول و معماری برای به‌روزرسانی آفلاین استفاده کنید. نصب Defender یا به‌روزرسانی پلتفرم با این فایل انجام نمی‌شود.
+
+در پرسش اسکن عمومی، Q برای مسیرهای منتخب و D برای دیسک‌های ثابت است. B هر دو موتور را درخواست می‌کند. پس از آماده‌سازی معتبر کیت، Autorunsc نیز در اسکن عمومی از روی نسخهٔ محلی اجرا می‌شود. اولین بار مجوز Sysinternals را در اجرای تعاملی بررسی کنید. خروجی و خطاها در 09_Scan هستند. هیچ آپلود VirusTotal درخواست نمی‌شود. بررسی امضا ممکن است به سرویس‌های گواهی متصل شود.
+
+Safety Scanner فقط از گزینهٔ ۸ و با تأیید کاربر باز می‌شود. این ابزار می‌تواند شواهد را تغییر دهد. قبل از آن جمع‌آوری را کامل کنید. پیش از هر استفاده دوباره دریافت کنید. اعتبار دانلود حداکثر ده روز است. گزارش مستقل را در %SystemRoot%/debug/msert.log بررسی کنید. سازگاری و مجوز هر ابزار ثالث و نسخهٔ سیستم‌عامل را پیش از اجرا بررسی کنید. عدم دسترسی یا اجرا را نشانهٔ سلامت ندانید.
+
+### Windows Update and local security review
+
+Use -OnlineUpdates to contact the host's configured service. Add -VerifyKB with a comma-separated list from a previous run to compare applicable offers and installed records. A successful search covers software offered by that service only. Legacy or restricted sources can omit important fixes. The default cache can be stale. Review current local administrators, Remote Desktop and Remote Management members alongside recent membership changes. ConfigurationReview.csv includes Defender detections and exclusions, startup paths, service and task indicators, WMI consumers, firewall, SMB and RDP settings when available. Check raw evidence, effective policy and approved exceptions. Neither a suspicious path nor membership alone identifies an intruder.
+
+Sources include [Windows Update search](https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatesearcher-search), [Microsoft Update Catalog](https://www.catalog.update.microsoft.com/), [Server 2012 ESU](https://learn.microsoft.com/en-us/windows-server/get-started/extended-security-updates), [Microsoft Safety Scanner](https://learn.microsoft.com/en-us/defender-endpoint/safety-scanner-download), [Defender intelligence](https://www.microsoft.com/en-us/wdsi/defenderupdates), [Autoruns](https://learn.microsoft.com/en-us/sysinternals/downloads/autoruns) and [FreshClam](https://docs.clamav.net/manual/Usage/SignatureManagement.html).

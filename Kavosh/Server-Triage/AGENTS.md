@@ -1,4 +1,4 @@
-# راهنمای هوش مصنوعی Kavosh Server Triage | KIRP 2.5.0
+# راهنمای هوش مصنوعی Kavosh Server Triage | KIRP 2.6.0
 
 Keep all CMD and PowerShell prompts, progress messages, warnings and errors in English. Provide Persian only in the separate Persian report. Preserve original evidence values and both HTML reports.
 
@@ -89,3 +89,9 @@ KIRP برای گردآوری شواهد اولیه روی Windows Server است.
 برای بررسی دستی، Update.cmd گزینهٔ ۳ را روی ایستگاه مورد اعتماد اجرا کنید و پوشهٔ Optional را همراه نسخهٔ مربوط نگه دارید. گزینهٔ ۶ یا P در منوی گردآوری Process Explorer را باز می‌کند. گزینهٔ Options > Verify Image Signatures و ستون Verified Signer را بررسی کنید. نتیجهٔ این پنجره وارد گزارش نمی‌شود. برای Q و D از رسید خودکار گزینهٔ ۲ Update.cmd در %LOCALAPPDATA%\Kavosh\Trust استفاده کن. از کاربر هش نخواه. رسید را جداگانه از مبدأ معتبر منتقل کن. در نبود کیت یا رسید، پیشنهاد جایگزین S یا M را بررسی امضا گزارش کن. اجرای ClamAV را فقط با شواهد اجرای موتور تأیید کن.
 
 Use -ImageScan SignQuick or SignDeep for Windows signature checks. P opens the optional Microsoft GUI. Q and D use ClamAV. Keep Optional and all evidence private.
+
+## بررسی وصله و دسترسی
+
+در Summary.json بخش Maintenance را برای وضعیت جست‌وجو، منبع و زمان بخوان. Cached قدیمی است یا ممکن است قدیمی باشد. ERROR و PARTIAL را به‌عنوان شکاف پوشش ذکر کن. OK فقط موفقیت جست‌وجو در منبع تنظیم‌شده را بیان می‌کند. بستهٔ اختیاری، پنهان، پیش‌نمایش یا فاقد KB را به‌عنوان وصلهٔ امنیتی الزامی معرفی نکن. پیوند کاتالوگ و شناسه، نسخه، معماری و وضعیت راه‌اندازی مجدد را ذکر کن. پس از تغییر، نتیجهٔ Verification را با خروجی قبلی و شواهد نصب تطبیق بده. برای ۲۰۱۲ و R2 پایان ESU را تصریح کن.
+
+اعضای مستقیم گروه‌های محلی را با مجوزهای سازمان و رویدادهای ایجاد حساب، ورود و عضویت تطبیق بده. در DC عضویت دامنه را جدا بررسی کن. جدول تغییرات تا ۳۰ مشاهدهٔ اخیر دارد. برای بررسی کامل‌تر به 08_Timeline و EVTX مراجعه کن. برای مسیرهای حساس، WMI، استثناهای Defender و Autoruns، شواهد مؤید، هویت امضاکننده و تغییر مصوب بخواه. تاریخچهٔ تشخیص Defender وضعیت جاری آلودگی را ثابت نمی‌کند. اجرای موفق دانلود را با اجرای اسکن اشتباه نگیر. Safety Scanner جدا از اسکن داخلی و با مجوز کاربر اجرا می‌شود. منابع را در README ببین.
