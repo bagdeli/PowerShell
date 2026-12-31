@@ -95,9 +95,11 @@ function New-TrustBundle($Parent){
  [void][IO.Directory]::CreateDirectory($work)
  $exe="$env:SystemRoot\System32\certutil.exe"
  Write-Host 'Downloading Microsoft trust lists on this connected PC...'
+ if($script:TraceFile){Write-RunEvent START Trust.Download}
  & $exe -syncWithWU $work > "$Parent\sync-$stamp.log"
  if($LASTEXITCODE){throw "Windows Update sync failed. See sync-$stamp.log"}
  foreach($n in 'authrootstl','disallowedcertstl'){
+  if($script:TraceFile){Write-RunEvent START Trust.Verify}
   & $exe -verifyCTL "$work\$n.cab" $work > "$Parent\$n-$stamp.log"
   if($LASTEXITCODE){throw "Windows rejected $n. See $n-$stamp.log"}
   & "$env:SystemRoot\System32\expand.exe" "$work\$n.cab" "$work\$n.stl" | Out-Null
@@ -138,10 +140,11 @@ function Get-TrustReview($Parent,$Destination){
  $errors=New-Object Collections.ArrayList
  if($folder){
   try{
+   if($script:TraceFile){Write-RunEvent START Trust.Reference}
    $ref=Read-TrustBundle $folder
    $age=([datetime]::UtcNow-([datetime]$ref.PreparedUtc).ToUniversalTime()).TotalDays
    if($age -gt 30 -or $age -lt -0.01){[void]$errors.Add('Reference preparation date is outside the 30 day window. Refresh on a connected PC.')}
-  }catch{$ref=$null;[void]$errors.Add("Reference rejected. $($_.Exception.Message)")}
+  }catch{if($script:TraceFile){Write-RunEvent ERROR Trust.Reference $_};$ref=$null;[void]$errors.Add("Reference rejected. $($_.Exception.Message)")}
  }else{[void]$errors.Add('Reference missing. Run Update.cmd C on the connected PC.')}
  $sub='SOFTWARE\Microsoft\SystemCertificates\AuthRoot\AutoUpdate'
  $key=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($sub)
@@ -171,6 +174,7 @@ function Get-TrustReview($Parent,$Destination){
  if($key){$key.Close()};if($policy){$policy.Close()}
  $denied=@()
  $certs=@(foreach($store in 'Disallowed','Root','CA'){
+  if($script:TraceFile){Write-RunEvent START ("Trust."+$store)}
   $container=$null
   try{
    $container=New-Object Security.Cryptography.X509Certificates.X509Store -ArgumentList $store,([Security.Cryptography.X509Certificates.StoreLocation]::LocalMachine)
@@ -181,7 +185,7 @@ function Get-TrustReview($Parent,$Destination){
     if($store -eq 'Disallowed'){$denied+=@($digest)}
     [pscustomobject]@{Source=$store;State=$state;Subject=$cert.Subject;Issuer=$cert.Issuer;Thumbprint=$cert.Thumbprint;SHA256=$digest;ExpiresUtc=$cert.NotAfter.ToUniversalTime().ToString('o');Expired=($cert.NotAfter -lt (Get-Date))}
    }
-  }catch{[void]$errors.Add("$store inventory incomplete. $($_.Exception.Message)")}
+  }catch{if($script:TraceFile){Write-RunEvent ERROR ("Trust."+$store) $_};[void]$errors.Add("$store inventory incomplete. $($_.Exception.Message)")}
   finally{if($container){$container.Close()}}
  })
  $result=[pscustomobject]@{Computer=$env:COMPUTERNAME;CheckedUtc=[datetime]::UtcNow.ToString('o');Lists=$lists;Settings=$settings;Certificates=$certs;Errors=@($errors);SstCount=if($ref){$ref.Blocked.Count}}

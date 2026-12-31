@@ -39,6 +39,11 @@ param(
     [switch]$NoOpen
 )
 $ErrorActionPreference='Stop'
+if($env:KAVOSH_SUPPORT_RUN -and (Test-Path -LiteralPath "$PSScriptRoot\Diagnostics.ps1")){
+ . "$PSScriptRoot\Diagnostics.ps1"
+ Start-RunTrace -Child
+}
+
 $script:ToolRoot=$PSScriptRoot
 $ToolVersion='3.4.0'
 $Company="Kavosh Etela'at Radin Parsian"
@@ -149,6 +154,7 @@ function Invoke-Diagnosis {
             }
         }
         $script:Data.System['Assessment duration (seconds)']=[math]::Round(((Get-Date)-$script:RunStart).TotalSeconds,1)
+        if($script:TraceFile){Write-RunEvent START DomainReport}
         Export-Report
     }
     Write-Host "HTML report: $script:ReportPath" -ForegroundColor Green
@@ -195,5 +201,5 @@ if(-not $OutputRoot){
 $OutputRoot=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputRoot)
 $script:Data=$null
 if($AskForTarget -and -not $NoPrompt){Request-DiagnosticTarget}
-Invoke-Diagnosis
+try{Invoke-Diagnosis}catch{if($script:TraceFile){Write-RunEvent ERROR DomainEngine $_};throw}
 if(-not $NoMenu -and -not $NoPrompt -and [Environment]::UserInteractive){Show-Menu}

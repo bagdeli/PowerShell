@@ -2,6 +2,13 @@
 [CmdletBinding()]
 param([ValidateSet('Prepare','SafetyScanner')][string]$Action='Prepare')
 $ErrorActionPreference='Stop'
+if($env:KAVOSH_SUPPORT_RUN -and (Test-Path -LiteralPath "$PSScriptRoot\Diagnostics.ps1")){
+ . "$PSScriptRoot\Diagnostics.ps1"
+ Start-RunTrace -Child
+}
+try{
+if($script:TraceFile){Write-RunEvent START ('Tools.'+$Action)}
+
 $ProgressPreference='SilentlyContinue'
 . "$PSScriptRoot\Modules\Maintenance.ps1"
 $dest=Join-Path $PSScriptRoot 'Optional\Microsoft'
@@ -76,3 +83,7 @@ try{
 Write-Host "Location: $dest"
 Write-Host 'No installation performed. Use option 4 on supported systems for Defender intelligence. Use option 2 for ClamAV.'
 if($failed){throw "$failed Microsoft downloads failed. Review messages above."}
+}catch{
+ if($script:TraceFile){Write-RunEvent ERROR ('Tools.'+$Action) $_}
+ throw
+}

@@ -4,6 +4,7 @@ function Log([string]$Text){
  Write-Host $line
 }
 function Mark($Source,$State,$Rows,$Info=''){
+ if($script:TraceFile -and $State -in 'PARTIAL','ERROR','REVIEW' -and $Source -notlike '07_Events/*'){Write-RunEvent $State $Source}
  [void]$status.Add([pscustomobject]@{Source=$Source;State=$State;Rows=$Rows;Detail=[string]$Info})
  Log "$State | $Source | $Rows | $Info"
 }
@@ -15,6 +16,7 @@ function Digest($path){
 function Writer($path){New-Object IO.StreamWriter($path,$false,$utf)}
 function Snapshot([string]$Source,[scriptblock]$Query){
  $n=0;$w=$null
+ if($script:TraceFile){$timer=[Diagnostics.Stopwatch]::StartNew();Write-RunEvent START $Source}
  try{
   $w=Writer (Join-Path $root ($Source+'.txt'))
   & $Query | ForEach-Object {
@@ -22,8 +24,10 @@ function Snapshot([string]$Source,[scriptblock]$Query){
    $n++
   }
   $w.Dispose();$w=$null
+  if($script:TraceFile){Write-RunEvent DONE $Source -Ms $timer.ElapsedMilliseconds}
   if($n){Mark $Source OK $n}else{Mark $Source EMPTY 0 'No objects returned'}
  }catch{
+  if($script:TraceFile){Write-RunEvent ERROR $Source $_ -Ms $timer.ElapsedMilliseconds}
   $detail=$_.Exception.Message
   if($_.CategoryInfo.Category -eq 'PermissionDenied' -or $_.Exception -is [UnauthorizedAccessException]){$detail='Permission denied. Review administrator rights and source permissions. '+$detail}
   $state='ERROR';if($n){$state='PARTIAL'};Mark $Source $state $n $detail

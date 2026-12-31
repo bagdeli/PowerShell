@@ -84,6 +84,7 @@ function Invoke-Stage([string]$Name,[scriptblock]$Work) {
     $watch=[Diagnostics.Stopwatch]::StartNew()
     $status='Complete'; $note=''
     $count=$script:Data.Checks.Count
+    if($script:TraceFile){Write-RunEvent START $Name}
     Write-Title $Name
     try {
         $ErrorActionPreference='Stop'
@@ -91,10 +92,12 @@ function Invoke-Stage([string]$Name,[scriptblock]$Work) {
         if(@($script:Data.Checks | Select-Object -Skip $count | Where-Object Status -eq 'UNKNOWN').Count){$status='Partial'}
     } catch {
         $status='Partial'
+        if($script:TraceFile){Write-RunEvent ERROR $Name $_}
         $note="$(Get-BriefError $_) ($([IO.Path]::GetFileName($_.InvocationInfo.ScriptName)) line $($_.InvocationInfo.ScriptLineNumber))"
         Add-Check 'Coverage' $Name UNKNOWN $note
         Add-Finding Warning 'INCOMPLETE_STAGE' 'A diagnostic stage was incomplete' "$Name - $note" 'Review the failed provider and permissions, then collect a new report.'
     }
+    if($script:TraceFile){Write-RunEvent $status $Name -Ms $watch.ElapsedMilliseconds}
     Add-Row Stages ([ordered]@{Stage=$Name;Status=$status;Seconds=[math]::Round($watch.Elapsed.TotalSeconds,2);Detail=$note})
 }
 

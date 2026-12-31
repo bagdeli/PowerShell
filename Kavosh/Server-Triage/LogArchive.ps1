@@ -175,6 +175,12 @@ function Get-LogBoundary([string]$Name,[bool]$Reverse,[switch]$File){
 function Save-LocalEventChannel($Session,[string]$Name,[scriptblock]$AfterExport) {
     $s=$script:LogStore
     $row=New-LogEntry $env:COMPUTERNAME $Name 'EVTX'
+    if($script:TraceFile){
+        $archiveTimer=[Diagnostics.Stopwatch]::StartNew()
+        $activityName=if($Name -in 'Security','System','Application','Setup','Microsoft-Windows-GroupPolicy/Operational'){'Channel.'+$Name}else{'Channel.Other'}
+        $sequence=$s.Entries.Count
+        Write-RunEvent START $activityName -Number $sequence
+    }
     $stem=New-LogStem $row
     $begin=$s.Since;$finish=$s.Until
     if($s.Overrides.ContainsKey($Name)){
@@ -253,8 +259,11 @@ function Save-LocalEventChannel($Session,[string]$Name,[scriptblock]$AfterExport
         }
         $row.State='PARTIAL';$row.Detail+='Compressed channel did not fit after ten attempts.'
     }catch{
+        if($script:TraceFile){Write-RunEvent ERROR $activityName $_ -Number $sequence}
         $row.State=if($row.File){'PARTIAL'}else{'ERROR'}
         $row.Detail+=$_.Exception.Message
+    }finally{
+        if($script:TraceFile){Write-RunEvent $row.State $activityName -Ms $archiveTimer.ElapsedMilliseconds -Number $sequence}
     }
 }
 function Export-LocalEventArchive([string[]]$Priority,[scriptblock]$AfterExport,$Session){

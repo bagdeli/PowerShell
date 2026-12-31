@@ -1,6 +1,13 @@
 ﻿#requires -Version 5.1
 # Private offline transfer. Never recurse through working directories.
 $ErrorActionPreference='Stop'
+if($env:KAVOSH_SUPPORT_RUN -and (Test-Path -LiteralPath "$PSScriptRoot\Diagnostics.ps1")){
+ . "$PSScriptRoot\Diagnostics.ps1"
+ Start-RunTrace -Child
+}
+try{
+if($script:TraceFile){Write-RunEvent START ExportKit}
+
 $base=$PSScriptRoot
 . "$base\Modules\Suite.ps1"
 . "$base\Modules\Trust.ps1"
@@ -31,3 +38,7 @@ try{
 Write-Host "Private Windows suite and CA reference only. Excludes results, antivirus tools and private receipts."
 Write-Host "Transfer $zipPath"
 Write-Host "SHA-256 $((Get-FileHash -LiteralPath $zipPath).Hash)"
+}catch{
+ if($script:TraceFile){Write-RunEvent ERROR ExportKit $_}
+ throw
+}

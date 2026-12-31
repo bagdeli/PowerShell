@@ -7,6 +7,12 @@ param(
  [switch]$CheckPrerequisites,[switch]$Interactive
 )
 $ErrorActionPreference='Stop'
+if($env:KAVOSH_SUPPORT_RUN -and (Test-Path -LiteralPath "$PSScriptRoot\Diagnostics.ps1")){
+ . "$PSScriptRoot\Diagnostics.ps1"
+ Start-RunTrace -Child
+}
+try{
+
 $base=$PSScriptRoot
 $version=([IO.File]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version
 Write-Host "Kavosh Server Triage $version | VMware review"
@@ -56,10 +62,17 @@ $root=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) ("Kavosh\
 $records=New-Object Collections.ArrayList
 $coverage=New-Object Collections.ArrayList
 if($ESXi){
- try{Get-HostEvidence}catch{Add-VMCoverage 'ESXi SSH' ERROR 0 $_.Exception.Message}
+ if($script:TraceFile){Write-RunEvent START ESXi}
+ try{Get-HostEvidence}catch{if($script:TraceFile){Write-RunEvent ERROR ESXi $_};Add-VMCoverage 'ESXi SSH' ERROR 0 $_.Exception.Message}
 }
 if($vCenter){
- try{Get-CenterEvidence}catch{Add-VMCoverage 'vCenter' ERROR 0 $_.Exception.Message}
+ if($script:TraceFile){Write-RunEvent START vCenter}
+ try{Get-CenterEvidence}catch{if($script:TraceFile){Write-RunEvent ERROR vCenter $_};Add-VMCoverage 'vCenter' ERROR 0 $_.Exception.Message}
 }
+if($script:TraceFile){Write-RunEvent START VMwareReport}
 Publish-VMReport
 if(@($coverage|Where-Object State -in 'PARTIAL','ERROR').Count){exit 2}
+}catch{
+ if($script:TraceFile){Write-RunEvent ERROR VMware $_}
+ throw
+}

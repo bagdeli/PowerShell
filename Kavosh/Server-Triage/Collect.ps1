@@ -9,6 +9,11 @@ param([Alias('Profile')][ValidateSet('Quick','Deep')][string]$CollectionProfile=
     [ValidatePattern('^(KB)?[0-9]{4,10}(,(KB)?[0-9]{4,10})*$')][string]$VerifyKB,
     [ValidateRange(1,3650)][int]$Days=30,[ValidateSet('Evidence','Quick','Deep')][string]$Mode='Evidence',[ValidateSet('Auto','Defender','ClamAV','Both')][string]$Engine='Auto',[ValidatePattern('^[0-9a-fA-F]{64}$')][string]$OfflineHash,[switch]$Elevated)
 $ErrorActionPreference='Stop'
+if($env:KAVOSH_SUPPORT_RUN -and (Test-Path -LiteralPath "$PSScriptRoot\Diagnostics.ps1")){
+ . "$PSScriptRoot\Diagnostics.ps1"
+ Start-RunTrace -Child
+}
+
 $ProgressPreference='SilentlyContinue'
 $base=$PSScriptRoot
 $me=$MyInvocation.MyCommand.Path
@@ -138,7 +143,8 @@ try {
  Log "START $brand | KIRP $toolVersion | $caseId | Operator: $($principal.Identity.Name) | PS $($PSVersionTable.PSVersion) | timeline since $($since.ToString('o'))"
  Write-Host "Evidence directory: $root"
  foreach($moduleName in 'Inventory','Roles','Events'){
-  try{. "$base\Modules\$moduleName.ps1"}catch{Mark "Module/$moduleName" PARTIAL 0 ('Module stopped: '+$_.Exception.Message)}
+  if($script:TraceFile){Write-RunEvent START $moduleName}
+  try{. "$base\Modules\$moduleName.ps1"}catch{if($script:TraceFile){Write-RunEvent ERROR $moduleName $_};Mark "Module/$moduleName" PARTIAL 0 ('Module stopped: '+$_.Exception.Message)}
  }
  $runs=New-Object Collections.ArrayList
  $leads=New-Object Collections.ArrayList
@@ -149,22 +155,28 @@ try {
  }
  try{
   . "$base\Modules\Trust.ps1"
+ if($script:TraceFile){Write-RunEvent START TrustInventory}
   $maintenance.Trust=Get-TrustReview "$base\Optional\Trust" "$root\04_Security"
   $t=$maintenance.Trust
   $coverage=if($t.Errors.Count -or @($t.Lists|Where-Object State -ne 'Match').Count){'PARTIAL'}else{'OK'}
   Mark 'Trust lists' $coverage $t.Certificates.Count (($t.Lists.State + $t.Errors) -join ' | ')
  }catch{Mark 'Trust lists' PARTIAL 0 $_.Exception.Message}
+ if($script:TraceFile){Write-RunEvent START AccessReview}
  try{Read-AccessReview}catch{Mark 'Access review' PARTIAL 0 $_.Exception.Message}
+ if($script:TraceFile){Write-RunEvent START PatchCheck}
  try{Invoke-PatchCheck}catch{Mark 'Update assessment' PARTIAL 0 $_.Exception.Message}
  Log "Mode: $Mode | Engine preference: $Engine"
+ if($script:TraceFile){Write-RunEvent START Antivirus}
  try{. "$base\Modules\Scan.ps1"; Invoke-Triage}catch{Mark 'Scan' ERROR 0 $_.Exception.Message}
  if($ImageScan -ne 'Off'){
   try{
+ if($script:TraceFile){Write-RunEvent START Images}
    $imageResult=Invoke-ImageAudit $base (Join-Path $scanDir 'Images') $ImageScan $OfflineHash
    if($imageResult.State -eq 'REVIEW'){$scanReview++}
    Mark 'ProcessImages' $imageResult.State $imageResult.Targets $imageResult.Detail
   }catch{Mark 'ProcessImages' ERROR 0 $_.Exception.Message}
  }
+ if($script:TraceFile){Write-RunEvent START HostReport}
  . "$base\Modules\Report.ps1"
  $byType=[long]($counts.Values | Measure-Object -Sum).Sum
  $byDay=[long]($activity.Values | Measure-Object -Property Selected -Sum).Sum
@@ -176,6 +188,7 @@ try {
  $exitStatus=if($scanReview){3}elseif($issues){2}else{0}
  Publish
  Log "END | Errors or partial sources: $issues | Hashing files next."
+ if($script:TraceFile){Write-RunEvent START HostManifest}
  $mf=Join-Path $root 'Manifest.csv'
  $files=@(Get-ChildItem -LiteralPath $root -File -Recurse -Force)
  $files | Sort-Object FullName | ForEach-Object {
@@ -189,6 +202,7 @@ try {
  if($issues){Write-Host 'Collection finished with gaps. See Report.html, Report.fa.html and collection.log.' -ForegroundColor Yellow;exit 2}
  exit 0
 } catch {
+ if($script:TraceFile){Write-RunEvent ERROR HostEngine $_}
  $message='Collection stopped: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage
  Write-Host $message -ForegroundColor Red
  if($log){try{Add-Content -LiteralPath $log -Value $message -Encoding UTF8}catch{}}

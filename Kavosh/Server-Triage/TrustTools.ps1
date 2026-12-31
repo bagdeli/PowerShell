@@ -2,6 +2,13 @@
 [CmdletBinding()]
 param([ValidateSet('Prepare','Review','Configure','Restore')][string]$Action='Review',[string]$OutputFolder)
 $ErrorActionPreference='Stop'
+if($env:KAVOSH_SUPPORT_RUN -and (Test-Path -LiteralPath "$PSScriptRoot\Diagnostics.ps1")){
+ . "$PSScriptRoot\Diagnostics.ps1"
+ Start-RunTrace -Child
+}
+try{
+if($script:TraceFile){Write-RunEvent START ('Trust.'+$Action)}
+
 $base=$PSScriptRoot
 $parent="$base\Optional\Trust"
 . "$base\Modules\Trust.ps1"
@@ -10,6 +17,11 @@ if(!$OutputFolder){$OutputFolder=Join-Path ([Environment]::GetFolderPath('LocalA
 $dest=Join-Path $OutputFolder ([datetime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')+'-'+[guid]::NewGuid().ToString('N').Substring(0,6))
 [void][io.directory]::CreateDirectory($dest)
 $r=Get-TrustReview $parent $dest
+if($script:TraceFile){
+ if($r.Errors.Count){Write-RunEvent PARTIAL TrustInventory}
+ foreach($list in $r.Lists){Write-RunEvent INFO $list.Source;Write-RunEvent INFO ('CTL.'+$list.State)}
+ Write-RunEvent START TrustReport
+}
 . "$base\Modules\Report.ps1"
 . "$base\assets\ReportLanguage.ps1"
 $translations=[io.file]::ReadAllText("$base\assets\fa.json")|ConvertFrom-Json
@@ -74,3 +86,7 @@ try{
  $ctlKey.SetValue('RootDirUrl',$url,[Microsoft.Win32.RegistryValueKind]::String)
  Write-Host "Local source configured at $url. Refresh pending. Run Review again after Windows processes the lists."
 }finally{$ctlKey.Close()}
+}catch{
+ if($script:TraceFile){Write-RunEvent ERROR ('Trust.'+$Action) $_}
+ throw
+}
