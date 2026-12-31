@@ -10,10 +10,12 @@ echo 5. Show prerequisites
 echo 6. Open Microsoft Process Explorer for image signature review
 echo 7. Download Microsoft Safety Scanner, Defender intelligence and Autorunsc x64
 echo 8. Open Microsoft Safety Scanner after collection (can remove threats)
+echo 9. Check ESXi and vCenter prerequisites
 echo Q. Exit
-"%SystemRoot%\System32\choice.exe" /C 12345678Q /N /M "Choose [1-8/Q] "
-if errorlevel 10 goto failed
-if errorlevel 9 exit /b 0
+"%SystemRoot%\System32\choice.exe" /C 123456789Q /N /M "Choose [1-9/Q] "
+if errorlevel 11 goto failed
+if errorlevel 10 exit /b 0
+if errorlevel 9 goto vmcheck
 if errorlevel 8 (set "STEP=SafetyScanner" & goto tools)
 if errorlevel 7 (set "STEP=Prepare" & goto tools)
 if errorlevel 6 (set "TASK=OpenProcessExplorer" & goto perform)
@@ -29,6 +31,9 @@ if errorlevel 1 goto failed
 echo Press any key to continue . . .
 pause >nul
 exit /b 0
+:vmcheck
+call "%~dp0Start VMware Review.cmd" -CheckPrerequisites
+exit /b %errorlevel%
 :tools
 "%PS%" -NoLogo -NoProfile -File "%~dp0ScannerTools.ps1" -Action %STEP%
 if errorlevel 1 goto failed

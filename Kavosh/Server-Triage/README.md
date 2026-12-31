@@ -1,7 +1,9 @@
-# Kavosh Server Triage | KIRP 2.6.0
+# Kavosh Server Triage | KIRP 2.7.0
 Kavosh Etela'at Radin Parsian • Treat collected evidence as confidential.
 
 برای ثبت شواهد سرور، ابتدا بخش [پیش از اجرا](#before-running) را بخوانید. حالت پیش‌فرض فقط شواهد را جمع‌آوری می‌کند. برای تحلیل پروندهٔ موجود به [راهنمای تحلیل](AGENTS.md) مراجعه کنید.
+
+برای بررسی ESXi و vCenter روی رایانهٔ مدیریتی، `Start VMware Review.cmd` را باز کنید. راهنمای این بخش در پایان همین سند است.
 
 ## بررسی سازگاری پیش از اجرا
 
@@ -189,3 +191,34 @@ Safety Scanner فقط از گزینهٔ ۸ و با تأیید کاربر باز 
 Use -OnlineUpdates to contact the host's configured service. Add -VerifyKB with a comma-separated list from a previous run to compare applicable offers and installed records. A successful search covers software offered by that service only. Legacy or restricted sources can omit important fixes. The default cache can be stale. Review current local administrators, Remote Desktop and Remote Management members alongside recent membership changes. ConfigurationReview.csv includes Defender detections and exclusions, startup paths, service and task indicators, WMI consumers, firewall, SMB and RDP settings when available. Check raw evidence, effective policy and approved exceptions. Neither a suspicious path nor membership alone identifies an intruder.
 
 Sources include [Windows Update search](https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdatesearcher-search), [Microsoft Update Catalog](https://www.catalog.update.microsoft.com/), [Server 2012 ESU](https://learn.microsoft.com/en-us/windows-server/get-started/extended-security-updates), [Microsoft Safety Scanner](https://learn.microsoft.com/en-us/defender-endpoint/safety-scanner-download), [Defender intelligence](https://www.microsoft.com/en-us/wdsi/defenderupdates), [Autoruns](https://learn.microsoft.com/en-us/sysinternals/downloads/autoruns) and [FreshClam](https://docs.clamav.net/manual/Usage/SignatureManagement.html).
+
+## بررسی ESXi و vCenter
+
+از روی رایانهٔ مدیریتی ویندوز، `Start VMware Review.cmd` را اجرا کنید. این ورودی روی کلاینت هم کار می‌کند و به گردآوری محلی Windows Server وابسته نیست. گزینهٔ ۱ برای یک ESXi، گزینهٔ ۲ برای یک vCenter، گزینهٔ ۳ برای هر دو و گزینهٔ ۴ برای بررسی پیش‌نیازها است. گزینهٔ ۹ در Update.cmd هم وضعیت پیش‌نیازها و نشانی رسمی آن‌ها را نشان می‌دهد.
+
+- برای ESXi از Windows OpenSSH Client در System32 استفاده می‌شود. در ویندوز سازگار، قابلیت OpenSSH Client را از Optional Features یا منبع مورد تأیید سازمان نصب کنید. سرویس SSH میزبان باید از قبل مجاز و در دسترس باشد. حساب مجاز با دسترسی خواندن لاگ وارد کنید. اثر انگشت اولین اتصال را از مسیر مستقل با مدیر تطبیق دهید. در صورت مغایرت ادامه ندهید. ابزار تنظیم SSH سرور را عوض نمی‌کند.
+- برای vCenter از PowerShell 7.4 یا جدیدتر و PowerCLI استفاده کنید. در نصب تازه و پس از بررسی مخزن PowerShell Gallery و شرایط Broadcom، فرمان `Install-Module -Name VCF.PowerCLI -Scope CurrentUser -Repository PSGallery` را در PowerShell 7 اجرا کنید. در صورت وجود VMware.PowerCLI، ابتدا راهنمای مهاجرت رسمی را بخوانید. ابزار بسته‌های موجود را خودکار حذف یا جایگزین نمی‌کند. از نام DNS مطابق گواهی و حساب دارای مجوز مشاهدهٔ رخدادهای موردنیاز استفاده کنید. گواهی نامعتبر رد می‌شود. برای vCenter به SSH نیازی نیست.
+- اگر ESXi 6.x با الگوریتم‌های امن فعلی SSH سازگار نبود، از لاگ‌های متمرکز یا vCenter استفاده کنید. سازگاری با همهٔ بیلدها آزمایش نشده است. هیچ گزینه‌ای برای ضعیف کردن بررسی کلید میزبان یا TLS وجود ندارد.
+
+### نمونهٔ اجرا
+
+```powershell
+.\Review-VMware.ps1 -CheckPrerequisites
+.\Review-VMware.ps1 -ESXi esxi.example.test -SSHUser auditor -vCenter vc.example.test -Hours 24 -Profile Quick
+```
+
+برای پورت سفارشی از SSHPort و VCPort استفاده کنید. گذرواژه را در خط فرمان ننویسید. در حالت ترکیبی، خطای یک منبع مانع بررسی منبع دیگر نمی‌شود. نتیجهٔ ناقص با کد ۲ گزارش می‌شود.
+
+### محدودهٔ خروجی
+
+درصد پوشش به زمان نگهداری، مجوز، ساعت دو میزبان و قالب لاگ بستگی دارد. بازهٔ انتخابی از ۱ تا ۷۲۰ ساعت است. Quick تا ۵۰۰۰ خط انتهایی هر فایل جاری و ۵۰۰۰ رخداد قابل مشاهدهٔ vCenter را می‌خواند. Deep سقف هرکدام را به ۵۰۰۰۰ می‌رساند. فایل‌های چرخیده یا فشرده خوانده نمی‌شوند. آخرین ورود فقط آخرین مشاهده در این محدوده است. زمان‌های بدون منطقهٔ زمانی UTC فرض می‌شوند. فایل خام می‌تواند شامل دستورهای خصوصی و رکوردهای خارج از بازه باشد.
+
+خروجی خصوصی در `%LOCALAPPDATA%\Kavosh\VMware` قرار می‌گیرد. VMware.fa.html و VMware.html تا ۲۰۰ ردیف هر بخش را نشان می‌دهند. Timeline.csv، LastByAccount.csv و Operations.csv برای داده‌های منتخب وجود دارند. ESXi.txt متن گردآوری‌شده و vCenter.jsonl فیلدهای منتخب رویدادهای API را نگه می‌دارند. هش Manifest.csv را جدا ثبت کنید. نتایج به مخزن عمومی منتقل نمی‌شوند.
+
+[نمونهٔ فارسی](examples/Example-VMware.fa.html) · [English sample](examples/Example-VMware.html)
+
+### VMware reference
+
+Review one authorized ESXi host over SSH and/or one vCenter through the PowerCLI HTTPS API. The launcher prefers a standard PowerShell 7 installation. It uses Windows PowerShell when that installation is absent. Use the supported PowerCLI host for vCenter. Source record references are local ESXi.txt line numbers or vCenter event keys. Task creation and completion may be separate rows. Review the event chain and original context before attribution.
+
+[Microsoft OpenSSH Client](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse) · [PowerCLI installation](https://developer.broadcom.com/powercli/installation-guide) · [Get-VIEvent](https://developer.broadcom.com/powercli/latest/vmware.vimautomation.core/commands/get-vievent) · [Broadcom ESXi shell auditing](https://knowledge.broadcom.com/external/article/321910/auditing-esxi-shell-logins-and-commands.html)

@@ -15,3 +15,5 @@ Optional [ClamAV](https://github.com/Cisco-Talos/clamav) is an independent GPLv2
 Microsoft Defender and any separately downloaded Microsoft utilities are governed by the applicable Microsoft terms. [Update-MpSignature](https://learn.microsoft.com/en-us/powershell/module/defender/update-mpsignature) uses the configured local update policy. Only use the optional connected preparation functions where approved.
 
 Microsoft Autorunsc and Eula.txt are obtained from the [official Sysinternals download](https://learn.microsoft.com/en-us/sysinternals/downloads/autoruns). Microsoft Safety Scanner and security intelligence packages are downloaded separately from Microsoft. Review applicable licenses and OS support before use. Tools and definition files are excluded from the release.
+
+The VMware review uses a separately installed Windows OpenSSH Client and Broadcom PowerCLI. Neither is included. Check the [PowerCLI installation guide](https://developer.broadcom.com/powercli/installation-guide) and applicable license terms.

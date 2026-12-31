@@ -14,7 +14,7 @@ $utf8=New-Object Text.UTF8Encoding($false)
 $common=@('Test-KavoshArchive.ps1','LogArchive.ps1','ImageAudit.ps1','Prepare-Offline.ps1','LICENSE','README.md','AGENTS.md','Tool.json','Test-KavoshReport.ps1','Update.cmd','Update-Kavosh.ps1','THIRD-PARTY.md')
 $packages=[ordered]@{
  'Server-Triage'=$common+@(
-   'ScannerTools.ps1','Case-Record.txt','Start Server Triage.cmd','Run.cmd','assets/Kavosh.svg','assets/ReportLanguage.ps1','assets/fa.json','assets/report.css','assets/report.js','examples/Example-Report.html','examples/Example-Report.fa.html','Collect.ps1','Verify.ps1',
+   'Review-VMware.ps1','Start VMware Review.cmd','Modules/VMware.ps1','examples/Example-VMware.html','examples/Example-VMware.fa.html','ScannerTools.ps1','Case-Record.txt','Start Server Triage.cmd','Run.cmd','assets/Kavosh.svg','assets/ReportLanguage.ps1','assets/fa.json','assets/report.css','assets/report.js','examples/Example-Report.html','examples/Example-Report.fa.html','Collect.ps1','Verify.ps1',
    'Modules/Core.ps1','Modules/Maintenance.ps1','Modules/Events.ps1','Modules/Inventory.ps1','Modules/Report.ps1','Modules/Roles.ps1','Modules/Scan.ps1')
  'Domain-Doctor'=$common+@(
    'Check Membership.cmd','Report Only.cmd','Start Domain Doctor.cmd','Start GPO Doctor.cmd','Invoke-KavoshDomainDoctor.ps1','Invoke-KavoshGpoDoctor.ps1',
@@ -40,7 +40,7 @@ function Copy-ApprovedFile([string]$Path) {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
     [IO.File]::Copy($from,$to)
 }
-foreach($shared in 'README.md','AGENTS.md','LICENSE','.gitignore','.gitattributes','qa/Build-Release.ps1','qa/Test-Accuracy.ps1','qa/Test-Release.ps1','qa/Test-Collector.ps1','qa/Test-Archive.ps1'){
+foreach($shared in 'README.md','AGENTS.md','LICENSE','.gitignore','.gitattributes','qa/Build-Release.ps1','qa/Test-Accuracy.ps1','qa/Test-Release.ps1','qa/Test-Collector.ps1','qa/Test-Archive.ps1','qa/Test-VMware.ps1'){
     Copy-ApprovedFile $shared
 }
 if((Get-FileHash "$root\Server-Triage\Update-Kavosh.ps1").Hash -ne (Get-FileHash "$root\Domain-Doctor\Update-Kavosh.ps1").Hash){
