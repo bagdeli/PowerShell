@@ -181,7 +181,8 @@ try {
  Log "Mode: $Mode | Engine preference: $Engine"
  if($script:TraceFile){Write-RunEvent START Antivirus}
  try{. "$base\Modules\Scan.ps1"; Invoke-Triage}catch{Mark 'Scan' ERROR 0 $_.Exception.Message}
- if($ImageScan -ne 'Off'){
+ if($script:ScanStopped -and $ImageScan -in 'Quick','Deep'){Mark 'ProcessImages' PARTIAL 0 'Skipped after operator stopped ClamAV.'}
+ elseif($ImageScan -ne 'Off'){
   try{
  if($script:TraceFile){Write-RunEvent START Images}
    $imageResult=Invoke-ImageAudit $base (Join-Path $scanDir 'Images') $ImageScan $OfflineHash

@@ -20,6 +20,7 @@ function Get-KavoshRoutes([ValidateSet('Home','Updates','Migration')]$Page){
    'TOOLS AND SUPPORT|6|Check|Check platform and package|Read'
    'TOOLS AND SUPPORT|7|Update|Updates, catalogs and optional tools|Menu'
    'TOOLS AND SUPPORT|9|Prepare|Prepare app, AV, trust lists and patch catalog|Online'
+   'TOOLS AND SUPPORT|L|Watch|Watch local scanner activity without stopping it|Read'
    'TOOLS AND SUPPORT|8|Status|Show recent suite activity and log paths|Read'
   }
   Updates {

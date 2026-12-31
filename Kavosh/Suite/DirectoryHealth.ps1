@@ -203,7 +203,10 @@ function Invoke-DirectoryHealth($base,$path){
  if($nodes.Count){
   Write-Host "Discovered $($nodes.Count) DCs. Testing $($nodes.Count*$nodes.Count) directed paths including client checks."
   $local=[Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties()
+  $sourceIndex=0
   foreach($src in $sources){
+   $sourceIndex++
+   if($script:DisplayJob){$script:DisplayJob.State.Units="Source $sourceIndex of $($sources.Count)"}
    Enter-RunStep DCProbe
    Write-Host "Checking source $src"
    $job=$null
@@ -227,6 +230,7 @@ function Invoke-DirectoryHealth($base,$path){
   }
  }
  Complete-DCPaths $rows $sources $nodes
+ if($script:DisplayJob){$script:DisplayJob.State.Units=''}
  Enter-RunStep DCReport
  Save-DCReview $base $path $rows $nodes
 }

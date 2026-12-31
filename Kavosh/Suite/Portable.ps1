@@ -21,7 +21,10 @@ function Read-TransferIndex($Source,$Index,[string]$Destination){
  $rows=@(Import-Csv -LiteralPath $path -Encoding UTF8)
  if(!$rows.Count -or $rows.Count -gt 10000){throw 'Unexpected inventory size.'}
  $seen=@{}
+ $verified=0
+ try{
  foreach($row in $rows){
+  if($script:DisplayJob){$script:DisplayJob.State.Files="Verified $verified/$($rows.Count) files"}
   $n=$row.Path
   Test-FieldPath $n
   if($n -eq $Index -or $seen.ContainsKey($n) -or $row.SHA256 -notmatch '^[a-f0-9]{64}$'){throw 'Invalid transfer inventory.'}
@@ -38,6 +41,9 @@ function Read-TransferIndex($Source,$Index,[string]$Destination){
    [io.file]::Copy($file.FullName,$check,$false)
   }
   if((Get-FileHash -LiteralPath $check).Hash -ne $row.SHA256){throw "Transfer verification failed for $n"}
+  $verified++
+ }
+ }finally{if($script:DisplayJob){$script:DisplayJob.State.Files=$null}
  }
  foreach($n in 'Invoke-Kavosh.ps1','Start Kavosh.cmd','Tool.json','Update-Kavosh.ps1','ScannerTools.ps1','Modules/Portable.ps1'){
   if(!$seen[$n]){throw "Missing program file $n"}
@@ -315,6 +321,7 @@ function New-FieldKit($Source){
  $i=0
  foreach($step in $tasks.Keys){
   $i++
+  if($script:DisplayJob){$script:DisplayJob.State.Units="Kit step $i of 7"}
   Write-Host "[$i/7] $step" -ForegroundColor Cyan
   Write-RunEvent START $step
   try{
@@ -331,6 +338,7 @@ function New-FieldKit($Source){
  $packages=@(Get-ChildItem -LiteralPath $job -Directory -Filter 'KavoshSuite-*')
  if($packages.Count -ne 1){throw 'Expected one verified release folder.'}
  Write-Host '[7/7] Validating and assembling a private offline kit...'
+ if($script:DisplayJob){$script:DisplayJob.State.Units='Kit step 7 of 7'}
  Write-RunEvent START Assemble
  Complete-FieldKit $packages[0].FullName $tools $job $markers $markers.Suite
  Publish-PortableFolder $Source $job -Fresh
@@ -353,6 +361,7 @@ function New-FieldKit($Source){
    [io.file]::Delete("$staged\Field.csv")
   }catch{Write-Warning 'Some temporary staging files remain in the local profile.'}
  }
+ if($script:DisplayJob){$script:DisplayJob.State.Units=''}
  Write-RunEvent DONE Assemble
 }
 function Confirm-FieldKit($Source,[string]$ApprovalFile){
@@ -363,6 +372,7 @@ function Confirm-FieldKit($Source,[string]$ApprovalFile){
  $saved=Join-Path (Get-KavoshTrustFolder) "Field-$hash.txt"
  if(!$ApprovalFile -and (Test-Path -LiteralPath $saved -PathType Leaf)){$ApprovalFile=$saved}
  if(!$ApprovalFile){
+  if($script:TraceFile){Write-RunEvent START Input}
   Write-Host "Kit code: $(Get-FieldCode $hash)"
   $answer=Read-Host 'Does this match the separate code from the trusted preparation PC? [Y = exact match / F = file / Enter = cancel]'
   if($answer -eq 'Y'){$confirmed=$true}
@@ -384,6 +394,7 @@ function Confirm-FieldKit($Source,[string]$ApprovalFile){
  $file=Get-Item -LiteralPath $ApprovalFile.Trim('"') -Force
  if($file.Length -gt 128 -or $file.FullName.StartsWith($Source.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase) -or [io.file]::ReadAllText($file.FullName).Trim() -ne $hash){throw 'Missing, misplaced or mismatched approval. Obtain the correct receipt separately.'}
  }
+ if($script:TraceFile){Write-RunEvent START Kit.Verify}
  Write-Host 'Checking the approved kit before scanning...'
  Read-TransferIndex $Source 'Field.csv'
  $pin=(Import-Csv -LiteralPath "$Source\Field.csv"|Where-Object Path -eq 'Offline/Files.csv').SHA256
@@ -428,6 +439,7 @@ function Receive-KavoshCatalog([string]$Url,[string]$Marker,[string]$File){
      $read=$inputStream.Read($block,0,$block.Length)
      if(!$read -or $stream.Position+$read -gt $end+1){throw 'Incomplete catalog response.'}
      $stream.Write($block,0,$read)
+     if($script:DisplayJob){$script:DisplayJob.State.Units="Catalog $([math]::Floor(100*$stream.Position/$size))% | $([math]::Floor($stream.Position/1MB)) MiB"}
     }
     $failures=0
     Write-Host ('Microsoft offline catalog {0:P0}' -f ($stream.Position/$size))
@@ -438,7 +450,7 @@ function Receive-KavoshCatalog([string]$Url,[string]$Marker,[string]$File){
     Start-Sleep -Seconds 2
    }finally{if($response){$response.Close()}}
   }
- }finally{$stream.Dispose()}
+ }finally{$stream.Dispose();if($script:DisplayJob){$script:DisplayJob.State.Units=''}}
 }
 function Save-SecurityCatalog($Root){
  $ErrorActionPreference='Stop'
@@ -478,6 +490,7 @@ function Save-SecurityCatalog($Root){
   Write-RunEvent START Catalog
   Write-Host 'Downloading Microsoft offline security metadata. This can take several minutes. No patches are installed.'
   Receive-KavoshCatalog $url $before $temp
+  Write-RunEvent START Catalog.Verify
   $sign=Get-AuthenticodeSignature -LiteralPath $temp
   if($sign.Status -ne 'Valid' -or $sign.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation,'){throw 'Microsoft catalog signature validation failed.'}
   $after=Get-RemoteMarker $url
@@ -500,7 +513,10 @@ function Save-SecurityCatalog($Root){
 function Show-KavoshUpdates($Base,$Root=$Base){
  $ErrorActionPreference='Stop'
  while($true){
+  if($script:DisplayJob){$script:DisplayJob.State.Paused=$true;$script:DisplayJob.State.Units=''}
   $route=Read-KavoshPage Updates $Root
+  if($script:DisplayJob){$script:DisplayJob.State.Paused=$false}
+  if($route){Write-RunEvent START Tools.Prepare;Write-RunEvent START ('Update.'+$route.Action)}
   if(!$route){return}
   $answer=$route.Key
   try{

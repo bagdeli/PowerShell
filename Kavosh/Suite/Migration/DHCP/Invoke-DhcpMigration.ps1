@@ -163,6 +163,7 @@ function Invoke-DhcpStep($Key){
  if($Key -eq '3'){
   if($state.PendingRestart -or ($state.RoleInstalled -and $state.Module)){throw 'Role and tools already present or restart pending. See health report.'}
   if((Read-Host "Confirm isolated destination. Type INSTALL $env:COMPUTERNAME to install the role and tools") -cne "INSTALL $env:COMPUTERNAME"){return}
+ if($script:DisplayJob){$script:DisplayJob.State.Stage='DHCP role setup'}
   $install=Install-WindowsFeature DHCP -IncludeManagementTools -ErrorAction Stop
   Write-Operation "Installation success: $($install.Success). Restart required: $($install.RestartNeeded). Repeat health check."
   return
@@ -176,16 +177,19 @@ function Invoke-DhcpStep($Key){
    if((Read-Host 'Confirm DHCP requests and renewals are blocked, service running. Type ISOLATED') -cne 'ISOLATED'){return}
    $kind='Final'
   }
+ if($script:DisplayJob){$script:DisplayJob.State.Stage='DHCP backup'}
   $set=Save-DhcpSet $state $kind
   Save-View $folder $kind $state $set
   return
  }
+ if($script:DisplayJob){$script:DisplayJob.State.Stage='DHCP backup selection'}
  $set=Select-Backup -Recovery:($Key -eq '7')
  if(!$set){return}
  if($Key -eq '7'){
   if($set.Index.Kind -notin 'BeforeImport','BeforeRollback' -or $state.MachineGuid -ne $set.Server.MachineGuid -or $state.Computer -ne $set.Server.Computer -or $state.Conflicts.Count -or $set.Index.Warnings.Count){throw 'Recovery requires a clean local recovery point and healthy standalone service.'}
   if((Read-Host 'Isolate clients. Later leases may be lost and service interrupted. Type ISOLATED') -cne 'ISOLATED'){return}
   if((Read-Host "Type ROLLBACK $env:COMPUTERNAME to replace the DHCP database") -cne "ROLLBACK $env:COMPUTERNAME"){return}
+ if($script:DisplayJob){$script:DisplayJob.State.Stage='DHCP rollback'}
   $saved=Save-DhcpSet $state BeforeRollback
   if($saved.Index.Warnings.Count -or (Test-BackupSet $set.Path).Receipt -cne $set.Receipt){throw 'Safety check failed. No rollback started.'}
   Write-Operation "Restoring native backup. Keep clients isolated. Safety copy: $($saved.Path)"
@@ -203,6 +207,7 @@ function Invoke-DhcpStep($Key){
    if($Key -eq '4'){Write-Operation 'Preview only. Use 5 and repeat the selection to apply.';return}
   }
  }
+ if($script:DisplayJob){$script:DisplayJob.State.Stage='DHCP restore or comparison'}
  $result=if($Key -eq '5'){Invoke-DhcpRestore $set $plan $folder}else{Invoke-DhcpCompare $set $plan $folder}
  if($result){
   Save-View $folder Comparison (Get-Data "$folder\After.json") $set $plan $result
@@ -210,6 +215,9 @@ function Invoke-DhcpStep($Key){
  }else{Write-Operation 'Cancelled.'}
 }
 if($MyInvocation.InvocationName -eq '.'){return}
+$script:DisplayJob=$null
+$dhcpDisplay=($script:Library -eq $top -and [io.file]::Exists("$top\Diagnostics.ps1"))
+if($dhcpDisplay){. "$top\Diagnostics.ps1"}
 while($true){
  $script:Trace=$null
  $script:ActiveReport=$null
@@ -230,13 +238,15 @@ while($true){
   continue
  }
  if($key -notmatch '^[1-7F]$'){Write-Host 'Invalid choice. Use ? for help.';continue}
- try{Invoke-DhcpStep $key;Write-Operation 'Operation ended.'}
+ try{
+  if($dhcpDisplay){Start-KavoshDisplay 'DHCP health' $null}
+  Invoke-DhcpStep $key;Write-Operation 'Operation ended.'}
  catch{
   $script:Failed=$true
   $message="Failed: $($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber)). Check health and access. Keep affected clients isolated after any restore attempt."
   try{Write-Operation $message}catch{Write-Host $message}
   if($Action -ne 'Menu'){exit 1}
  }
- finally{if($script:ActiveReport){Show-ReportFolder $script:ActiveReport -Incomplete:$script:Failed}}
+ finally{if($dhcpDisplay){Stop-KavoshDisplay};if($script:ActiveReport){Show-ReportFolder $script:ActiveReport -Incomplete:$script:Failed}}
  if($Action -ne 'Menu'){break}
 }

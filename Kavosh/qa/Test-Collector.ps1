@@ -44,10 +44,10 @@ try {
     }
     Assert-Render ($activity.Count -eq 2 -and $activity['2026-01-02'].Selected -eq 2) 'Midnight UTC bucket boundary'
     Assert-Render ($activity['2026-01-02'].RemoteInteractive -eq 2 -and $activity['2026-01-02'].SuccessfulLogons -eq 2) 'Remote interactive as subset'
-    function Start-Process($FilePath,$WorkingDirectory,$ArgumentList,[switch]$NoNewWindow,[switch]$Wait,[switch]$PassThru,$RedirectStandardOutput,$RedirectStandardError){
+    function Invoke-WatchedScanner($FilePath,$ArgumentList,$RedirectStandardOutput,$RedirectStandardError,$Label,$TargetCount){
         [IO.File]::WriteAllText($RedirectStandardOutput,$script:sample)
         [IO.File]::WriteAllText($RedirectStandardError,'')
-        [pscustomobject]@{ExitCode=$script:fakeExit}
+        [pscustomobject]@{ExitCode=$script:fakeExit;Stopped=$script:simulatedStop}
     }
     function Get-CimInstance {throw 'No live providers in this test.'}
     Invoke-Triage
@@ -214,6 +214,18 @@ try {
         [IO.File]::WriteAllText((Join-Path $dest 'Example-Report.html'),$page.Replace("href='Report.fa.html'","href='Example-Report.fa.html'").Replace("`r`n","`n"))
         [IO.File]::WriteAllText((Join-Path $dest 'Example-Report.fa.html'),$fa.Replace("href='Report.html'","href='Example-Report.html'").Replace("`r`n","`n"))
     }
+    $fakeExit=0
+    $sample="Scanned files: 12"+[environment]::NewLine+"Infected files: 0"
+    Invoke-Scanner 'ClamAV' $fakeExe @($root)
+    Assert-Render ($runs[-1].State -eq 'OK' -and $runs[-1].Scanned -eq 12 -and $runs[-1].Infected -eq 0) 'Valid ClamAV summary'
+    $sample='Missing summary'
+    Invoke-Scanner 'ClamAV' $fakeExe @($root)
+    Assert-Render ($runs[-1].State -eq 'PARTIAL') 'Missing scanner summary'
+    $script:simulatedStop=$true
+    $fakeExit=-1;$sample='simulated FOUND'
+    $beforeReview=$scanReview
+    Invoke-Scanner 'ClamAV' $fakeExe @($root)
+    Assert-Render ($runs[-1].State -eq 'PARTIAL' -and $scanReview -gt $beforeReview) 'Cancelled scans preserve earlier detections and never pass'
     Write-Output "PASS $nTests collector checks on PowerShell $($PSVersionTable.PSVersion)"
 }finally{
     $own=Get-Item -LiteralPath $root -Force

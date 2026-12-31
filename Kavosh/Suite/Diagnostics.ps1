@@ -1,4 +1,5 @@
 ﻿$script:TraceSteps=@(
+ 'ScanWatch','Input','Servicing.DISM','Servicing.SFC','Pack.Lookup','Pack.Download','Pack.Verify','Catalog.Verify','Kit.Verify','Scanner.Verify','ImageInventory','ReportIndex','Channel.Finish','Scanner results'
  'Refresh.procexp64.exe','Refresh.autorunsc64.exe','Refresh.msert.exe','Refresh.mpam-fe.exe'
  'Patches','Pack','VerifyPack','Health','Dashboard','Forensic','Catalog','Prepare','Offline','Release','ProcessExplorer','MicrosoftTools','TrustLists','ClamAV','Assemble','VerifyKit'
  'Check.Inventory','Check.Platform','Check.Trust','Check.Tools','CaseManifest','Trust.Download','Trust.Verify','Trust.Reference'
@@ -55,7 +56,7 @@ function Get-TraceFolder {
  }
  $d.FullName
 }
-function Write-RunEvent($State,$Step,$Issue=$null,[long]$Ms=-1,[int]$Code=-999,[int]$Number=-1){
+function Write-RunEvent($State,$Step,$Issue=$null,[long]$Ms=-1,[int]$Code=-999,[int]$Number=-1,[long]$Quiet=-1,[long]$CpuMs=-1,[int]$Total=-1){
  if(!$script:TraceFile){return}
  try{
   if($State -notin 'START','DONE','ERROR','PARTIAL','SKIP','EMPTY','OK','REVIEW','INFO','END','CANCEL','HANDOFF','RETURN','WARN','COMPLETE'){$State='INFO'}
@@ -64,6 +65,11 @@ function Write-RunEvent($State,$Step,$Issue=$null,[long]$Ms=-1,[int]$Code=-999,[
   if($Ms -ge 0){$line+=" | ms=$Ms"}
   if($Code -ne -999){$line+=" | exit=$Code"}
   if($Number -ge 0){$line+=" | index=$Number"}
+  if($Total -gt 0){$line+=" | total=$Total"}
+  if($Step -eq 'ScanWatch'){
+   if($Quiet -ge 0){$line+=" | quietSec=$Quiet"}
+   if($CpuMs -ge 0){$line+=" | cpuMs=$CpuMs"}
+  }
   if($Issue -is [Management.Automation.ErrorRecord]){
    $err=$Issue.Exception
    $kind=$err.GetType().Name
@@ -74,7 +80,7 @@ function Write-RunEvent($State,$Step,$Issue=$null,[long]$Ms=-1,[int]$Code=-999,[
    if($err -is [ComponentModel.Win32Exception]){$line+=" win32=$($err.NativeErrorCode)"}
   }
   if($Step -eq 'Run' -and $State -eq 'START'){
-   $line+=" | suite=4.7.0 ps=$($PSVersionTable.PSVersion) os=$([Environment]::OSVersion.Version) bits=$([IntPtr]::Size*8) started=$([Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().Ticks)"
+   $line+=" | suite=4.8.0 ps=$($PSVersionTable.PSVersion) os=$([Environment]::OSVersion.Version) bits=$([IntPtr]::Size*8) started=$([Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().Ticks)"
   }
   if($Step -eq 'Plan' -and $Profile -in 'Quick','Deep' -and $Mode -in 'Evidence','Quick','Deep' -and $Engine -in 'Auto','ClamAV','Both','Defender' -and $ImageScan -in 'Off','SignQuick','SignDeep','Quick','Deep'){
    $line+=" | profile=$Profile days=$([int]$Days) budgetMiB=$([int]$LogBudgetMB) overrides=$([bool]$ChannelHours) mode=$Mode engine=$Engine images=$ImageScan onlineUpdates=$([bool]$OnlineUpdates)"
@@ -119,6 +125,151 @@ function Start-RunTrace([switch]$Child,[string]$ResumeId){
   }
  }catch{if(!$Child){Write-Host 'Support log unavailable. Check local profile permissions and free space.' -ForegroundColor Yellow}}
 }
+# UI only. Read fixed step names and numeric counters from this run. No report contents.
+function Start-KavoshDisplay($Initial,$TracePath,[switch]$TestOnly){
+ if($script:DisplayJob){return}
+ $worker=$null
+ try{
+  if(!$TestOnly -and ($Host.Name -ne 'ConsoleHost' -or [Console]::IsOutputRedirected -or [Console]::IsInputRedirected)){return}
+  $state=[hashtable]::Synchronized(@{Stop=$false;Stage=$Initial;Frames=0;Record=$null;Test=$TestOnly.IsPresent})
+  $worker=[powershell]::Create()
+  $paint={
+   param($state,$path,$allowed,$ui)
+   $clock=[Diagnostics.Stopwatch]::StartNew()
+   $stage=$state.Stage;$offset=0L;$start=0;$seen=0;$phase='';$barVisible=$false
+   $title=$null
+   if(!$state.Test){try{$title=[Console]::Title}catch{}}
+   try{
+    while(!$state.Stop){
+     $now=$clock.Elapsed.TotalSeconds
+     if($path){
+      try{
+       $info=[IO.FileInfo]::new($path)
+       if($info.Length -gt $offset -and $info.Length -lt 3MB -and !($info.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+        $inputFile=[IO.File]::Open($path,'Open','Read','ReadWrite')
+        try{
+         $inputFile.Position=$offset
+         $reader=[io.streamreader]::new($inputFile)
+         $buffer=$reader.ReadToEnd()
+         $end=$buffer.LastIndexOf([char]10)
+         if($end -ge 0){
+          $part=$buffer.Substring(0,$end+1)
+          $offset+=[text.encoding]::UTF8.GetByteCount($part)
+          foreach($line in $part.Split([char]10)){
+           if($line -notmatch '\| (START|INFO|CANCEL|RETURN|END|DONE|ERROR|SKIP) \| ([^|\r\n]+)'){continue}
+           $event=$Matches[1];$key=$Matches[2].Trim()
+           if($key -notin $allowed -or $key -in 'Other','Run'){continue}
+           $seen=$now
+           if($event -eq 'START'){
+            $stage=$key;$phase='';$start=$now
+            if($line -match '\| index=(\d+)'){$phase=" #$($Matches[1])"}
+            if($line -match 'index=(\d+) \| total=(\d+)' -and [int]$Matches[2] -gt 0){
+             $number=[int]$Matches[1];$total=[int]$Matches[2]
+             $phase=" $number/$total | $([math]::Floor(100*($number-1)/$total))% preceding items processed"
+            }
+           }elseif($key -eq 'ScanWatch' -and $event -ne 'INFO'){$stage='Scanner results';$phase='';$start=$now}
+           elseif($key -eq 'ScanWatch' -and $line -match 'quietSec=(\d+)'){$phase=" | CPU/log unchanged $($Matches[1])s"}
+          }
+         }
+        }finally{$inputFile.Dispose()}
+       }
+      }catch{}
+     }elseif($state.Stage -ne $stage){$stage=$state.Stage;$start=$now;$seen=$now}
+     $n=[int](10-[math]::Abs(10-($state.Frames%20)))
+     $bar='['+('#'*$n)+('.'*(10-$n))+']'
+     $elapsed=$clock.Elapsed.ToString('d\.hh\:mm\:ss')
+     $age=[int]($now-$seen)
+     if($state.Paused){$stage='Menu';$phase='';$start=$now}
+     $text="$bar $stage$phase | step $([int]($now-$start)) s | run $elapsed"
+     $note=if($age -ge 120){"Last stage update $age s ago. Check Show Status.cmd. Animation indicates elapsed time only."}else{'Waiting for stage result. Animation shows elapsed time only.'}
+     if($state.Files){$text+=" | $($state.Files)"}
+     if($state.Units){$text+=" | $($state.Units)"}
+     $state.Record=$text;$state.Frames++
+     if(!$state.Test){
+      try{[Console]::Title="Kavosh $text"}catch{}
+      $show=($now -gt 1 -and $stage -notin 'ScanWatch','Options','Elevation','Menu','Waiting','Update','VMware','Input' -and !$state.Paused)
+      if($show -or $barVisible){
+       try{
+        $rec=[Management.Automation.ProgressRecord]::new(481,'Kavosh | live status',$text)
+        $rec.CurrentOperation=$note
+        if(!$show){$rec.RecordType='Completed'}
+        $ui.WriteProgress(481,$rec)
+        $barVisible=$show
+       }catch{}
+      }
+     }
+     [threading.thread]::Sleep(350)
+    }
+   }finally{
+    if($barVisible){try{$rec.RecordType='Completed';$ui.WriteProgress(481,$rec)}catch{}}
+    if($null -ne $title){try{[Console]::Title=$title}catch{}}
+   }
+  }
+  [void]$worker.AddScript($paint.ToString()).AddArgument($state).AddArgument($TracePath).AddArgument($script:TraceSteps).AddArgument($Host.UI)
+  $handle=$worker.BeginInvoke()
+  $script:DisplayJob=@{State=$state;Worker=$worker;Handle=$handle}
+ }catch{if($worker){$worker.Dispose()}}
+}
+function Stop-KavoshDisplay {
+ $j=$script:DisplayJob
+ if(!$j){return}
+ $script:DisplayJob=$null
+ $j.State.Stop=$true
+ try{
+  if($j.Handle.AsyncWaitHandle.WaitOne(2000)){
+   [void]$j.Worker.EndInvoke($j.Handle)
+   $j.Worker.Dispose()
+  }else{[void]$j.Worker.BeginStop($null,$null)}
+ }catch{}
+}
+# Local observation by image name only. Never assume ownership or terminate a process here.
+function Show-ScannerActivity {
+ $history=@{}
+ $interactive=$Host.Name -eq 'ConsoleHost' -and ![Console]::IsOutputRedirected -and ![Console]::IsInputRedirected
+ $clock=[Diagnostics.Stopwatch]::StartNew()
+ Write-Host 'Local scanner monitor | Read only | Q returns without stopping a scan.' -ForegroundColor Cyan
+ Write-Host 'Includes other tools named clamscan.exe or MpCmdRun.exe. CPU and total I/O changes do not prove file coverage.'
+ Write-Host 'Samples every 5 seconds. Check Resource Monitor if counters remain unchanged. Review the original scanner log for results.'
+ try{
+  do{
+   $items=@(Get-Process -Name clamscan,MpCmdRun -ErrorAction SilentlyContinue)
+   if(!$items.Count){Write-Host 'No visible scanner process. Check the original console and 09_Scan logs for the last result.';return}
+   $counters=@{}
+   try{
+    foreach($row in Get-CimInstance Win32_Process -Filter "Name='clamscan.exe' OR Name='MpCmdRun.exe'" -Property ProcessId,ReadTransferCount,WriteTransferCount -OperationTimeoutSec 3 -ErrorAction Stop){
+     if($null -ne $row.ReadTransferCount -and $null -ne $row.WriteTransferCount){$counters[[int]$row.ProcessId]=[long]$row.ReadTransferCount+[long]$row.WriteTransferCount}
+    }
+   }catch{}
+   foreach($p in $items){
+    try{
+     $id=$p.Id;$since=$p.StartTime.ToUniversalTime()
+     $tag="$id/$($since.Ticks)"
+     $ticks=$p.TotalProcessorTime.Ticks
+     $io=$counters[$id]
+     $sample="$ticks/$io"
+     $memo=$history[$tag]
+     $change='Baseline'
+     if($memo){
+      if($memo.Sample -eq $sample){$change="Unchanged for $([int]($clock.Elapsed.TotalSeconds-$memo.At)) s"}
+      else{$change='Counters changed'}
+     }
+     if(!$memo -or $memo.Sample -ne $sample){$history[$tag]=@{Sample=$sample;At=$clock.Elapsed.TotalSeconds}}
+     $volume=if($null -eq $io){'n/a'}else{"$([math]::Round($io/1MB,2)) MiB"}
+     $age=([datetime]::UtcNow-$since).ToString('d\.hh\:mm\:ss')
+     Write-Host "$(Get-Date -Format HH:mm:ss) | $($p.ProcessName) PID $id | age $age | CPU $([math]::Round($ticks/10000000,2)) s | RAM $([math]::Round($p.WorkingSet64/1MB)) MiB | I/O $volume | $change"
+    }catch{Write-Host 'Process exited or counters are unavailable. Check access and the original console.'}
+    finally{$p.Dispose()}
+   }
+   if(!$interactive){return}
+   for($k=0;$k -lt 20;$k++){
+    if([Console]::KeyAvailable -and [Console]::ReadKey($true).KeyChar -eq 'q'){return}
+    $n=10-[math]::Abs(10-$k)
+    Write-Progress -Id 484 -Activity 'Watching scanner processes | Q returns' -Status ('['+('#'*$n)+('.'*(10-$n))+'] Waiting for next sample')
+    Start-Sleep -Milliseconds 250
+   }
+  }while($true)
+ }finally{if($interactive){Write-Progress -Id 484 -Activity 'Scanner monitor' -Completed}}
+}
 function Show-RunStatus([switch]$Follow){
  $folder=Get-TraceFolder
  $logs=@(Get-ChildItem -LiteralPath $folder -Filter 'Kavosh-*.log' -File|Where-Object {$_.Name -cmatch '^Kavosh-\d{8}T\d{9}Z-[a-f0-9]{32}\.log$' -and !($_.Attributes -band [IO.FileAttributes]::ReparsePoint)}|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 10)
@@ -136,7 +287,11 @@ function Show-RunStatus([switch]$Follow){
   }
   Write-Host "$status | $($file.Name)"
   $age=[math]::Max(0,[math]::Floor(([datetime]::UtcNow-$file.LastWriteTimeUtc).TotalSeconds))
-  Write-Host "  Last activity $age seconds ago. $last"
+  Write-Host "  Last status update $age seconds ago. $last"
+  if($last -match '\| ScanWatch \| .*index=(\d+).*quietSec=(\d+)'){
+   Write-Host "  Scanner PID $($Matches[1]) | CPU and output unchanged for $($Matches[2]) seconds at last sample."
+   if($age -gt 90){Write-Host '  Sample overdue. Check the original console and Resource Monitor before intervening.' -ForegroundColor Yellow}
+  }
  }
  $path=$logs[0].FullName
  Write-Host "Latest log: $path"

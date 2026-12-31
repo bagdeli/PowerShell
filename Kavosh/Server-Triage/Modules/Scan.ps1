@@ -1,5 +1,6 @@
 # Scanner integration. All collection is completed before launching scanners.
 function Resolve-Clam {
+ if($script:TraceFile){Write-RunEvent START Scanner.Verify}
  $kit=Get-VerifiedClam $base $OfflineHash
  if($kit.Stale){Mark 'ClamAV kit age' PARTIAL 0 'Kit older than 72 hours or clock mismatch. Refresh on clean workstation.'}
  Mark 'ClamAV kit' OK 1 "Prepared $($kit.Prepared) | $($kit.Version) | Inventory SHA256 $($kit.Receipt)"
@@ -56,6 +57,7 @@ function Invoke-Scanner($name,$exe,$targets){
  $ordinal=$runs.Count+1
  $stem=('{0:D4}-{1}' -f $ordinal,$name)
  $stdout="$scanDir\$stem.out.log";$stderr="$scanDir\$stem.err.log"
+ $proc=$null;$scanned=$null;$infected=$null
  $begin=[datetime]::UtcNow;$code=$null;$state='ERROR';$result='Could not complete';$detail=''
  try{
   if($name -eq 'ClamAV'){
@@ -64,11 +66,22 @@ function Invoke-Scanner($name,$exe,$targets){
    $argPath=$targets[0];if($argPath.EndsWith('\')){$argPath+='.'}
    $params='-Scan -ScanType 3 -DisableRemediation -File "'+$argPath+'"'
   }
-  Log "Starting $name | $targets"
-  $proc=Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -ArgumentList $params -NoNewWindow -Wait -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+  Log "Starting $name | $($targets.Count) targets | See Targets.txt"
+  $proc=Invoke-WatchedScanner $exe $params $stdout $stderr $name $targets.Count
   $code=$proc.ExitCode
+  if($name -eq 'ClamAV'){
+   foreach($summaryLine in (Get-Content -LiteralPath $stdout -Tail 30)){
+    if($summaryLine -match '^Scanned files:\s*(\d+)\s*$'){$scanned=[long]$Matches[1]}
+    if($summaryLine -match '^Infected files:\s*(\d+)\s*$'){$infected=[long]$Matches[1]}
+   }
+   if($null -ne $scanned){Log "ClamAV summary | Scanned files $scanned | Reported infected $infected"}
+  }
+  if($proc.Stopped -and (Select-String -LiteralPath $stdout -Pattern ' FOUND$' -Quiet)){$script:scanReview++;$detail='Detections before cancellation. Inspect logs.'}
   if($null -eq $code){throw 'No exit status returned.'}
-  if($code -eq 0){$state='OK';$result='Completed; inspect output'}
+  if($proc.Stopped){$state='PARTIAL';$result='Stopped by operator. Scan incomplete.'}
+  elseif($name -eq 'ClamAV' -and $code -eq 0 -and $infected -gt 0){$state='REVIEW';$result='Conflicting infection count and exit code';$script:scanReview++}
+  elseif($name -eq 'ClamAV' -and $code -eq 0 -and ($null -eq $scanned -or $null -eq $infected)){$state='PARTIAL';$result='Incomplete ClamAV summary. Check the output log.'}
+  elseif($code -eq 0){$state='OK';$result='Completed; inspect output'}
   elseif($name -eq 'ClamAV' -and $code -eq 1){$state='REVIEW';$result='Detection reported';$script:scanReview++}
   elseif($name -eq 'Defender' -and $code -eq 2){$state='PARTIAL';$result='Threat or scan failure';$script:scanReview++}
   else{$result='Scanner error'}
@@ -77,10 +90,11 @@ function Invoke-Scanner($name,$exe,$targets){
   }
  }catch{$detail=$_.Exception.Message;$state='ERROR'}
  $label=$targets -join '; ';if($name -eq 'ClamAV'){$label="Targets.txt ($($targets.Count) folders)"}
- [void]$runs.Add([pscustomobject]@{Engine=$name;Target=$label;State=$state;Exit=$code;Result=$result;StartUTC=$begin.ToString('o');Seconds=[int]([datetime]::UtcNow-$begin).TotalSeconds;Log="$stem.out.log";ErrorLog="$stem.err.log";Note=$detail})
+ [void]$runs.Add([pscustomobject]@{Engine=$name;Target=$label;State=$state;Exit=$code;Result=$result;StartUTC=$begin.ToString('o');Seconds=[int]([datetime]::UtcNow-$begin).TotalSeconds;Log="$stem.out.log";ErrorLog="$stem.err.log";ActivityLog="$stem.out.activity.log";Scanned=$scanned;Infected=$infected;MaxQuietSeconds=$proc.MaxQuietSeconds;PeakSampleMiB=$proc.PeakSampleMiB;Note=$detail})
  Mark "Scan/$stem" $state $targets.Count "$result | Exit $code | $detail"
 }
 function Invoke-Triage {
+ $script:ScanStopped=$false
  if($Mode -eq 'Evidence'){Note 'General scanning was not requested. Process image checks are recorded separately.';return}
  Note 'Scanner results require review. Defender exit 2 can indicate an error or an unresolved detection. Never infer absence of malware from exit 0.'
  Snapshot '09_Scan/WmiPersistence' {foreach($class in '__EventFilter','CommandLineEventConsumer','ActiveScriptEventConsumer','__FilterToConsumerBinding'){Get-CimInstance -Namespace root/subscription -ClassName $class | Select-Object @{n='Class';e={$_.CimClass.CimClassName}},Name,Query,ExecutablePath,CommandLineTemplate,Consumer,Filter}}
@@ -102,7 +116,7 @@ function Invoke-Triage {
  if($Engine -in 'ClamAV','Both' -or ($Engine -eq 'Auto' -and (Test-Path -LiteralPath "$base\Offline"))){
   try{$clam=Resolve-Clam;Invoke-Scanner 'ClamAV' $clam $targets}catch{Mark 'ClamAV' ERROR 0 $_.Exception.Message}
  }
- if($Engine -in 'Defender','Both','Auto'){
+ if(!$script:ScanStopped -and $Engine -in 'Defender','Both','Auto'){
   try{$mp=Resolve-Defender;foreach($target in $targets){Invoke-Scanner 'Defender' $mp @($target)}}catch{Mark 'Defender' ERROR 0 $_.Exception.Message}
  }
  if(!$runs.Count){throw 'No scanner ran. Evidence collection only.'}

@@ -108,6 +108,7 @@ function Start-LogArchive([string]$Directory,[datetime]$Since,[datetime]$Until,[
     $script:LogStore=[pscustomobject]@{
         Folder=$folder.FullName;Since=$Since.ToUniversalTime();Until=$Until.ToUniversalTime()
         Audit=(New-Object Collections.ArrayList);AuditCount=0;Clears=0;Created=0;Deleted=0
+        ChannelCount=0;ChannelNumber=0
         Profile=$Profile;Overrides=Get-LogSelections $ChannelHours $Until.ToUniversalTime()
         Budget=[long]$BudgetMB*1MB;Used=[long]0;Entries=(New-Object Collections.ArrayList)
     }
@@ -178,8 +179,8 @@ function Save-LocalEventChannel($Session,[string]$Name,[scriptblock]$AfterExport
     if($script:TraceFile){
         $archiveTimer=[Diagnostics.Stopwatch]::StartNew()
         $activityName=if($Name -in 'Security','System','Application','Setup','Microsoft-Windows-GroupPolicy/Operational'){'Channel.'+$Name}else{'Channel.Other'}
-        $sequence=$s.Entries.Count
-        Write-RunEvent START $activityName -Number $sequence
+        $sequence=if($s.ChannelCount){$s.ChannelNumber}else{$s.Entries.Count}
+        Write-RunEvent START $activityName -Number $sequence -Total $s.ChannelCount
     }
     $stem=New-LogStem $row
     $begin=$s.Since;$finish=$s.Until
@@ -279,9 +280,12 @@ function Export-LocalEventArchive([string[]]$Priority,[scriptblock]$AfterExport,
     $handled=@{}
     $selected=@($Priority)+@($script:LogStore.Overrides.Keys | Sort-Object)
     if($script:LogStore.Profile -ne 'Quick'){$selected+=$names}
+    $script:LogStore.ChannelCount=@($selected|Where-Object {$_}|Sort-Object -Unique).Count
+    $script:LogStore.ChannelNumber=0
     foreach($name in $selected){
         if(!$name -or $handled[$name]){continue}
         $handled[$name]=$true
+        $script:LogStore.ChannelNumber++
         if($name -notin $names){
             $row=New-LogEntry $env:COMPUTERNAME $name 'EVTX'
             $row.State=if($name -in 'System','Security','Application'){'ERROR'}else{'SKIP'}
@@ -290,6 +294,7 @@ function Export-LocalEventArchive([string[]]$Priority,[scriptblock]$AfterExport,
     }
 }
 function Complete-LogArchive {
+    if($script:TraceFile){Write-RunEvent START Channel.Finish}
     $s=$script:LogStore
     $r=$s.Entries
     $limited=@($r|Where-Object State -in 'ERROR','PARTIAL').Count

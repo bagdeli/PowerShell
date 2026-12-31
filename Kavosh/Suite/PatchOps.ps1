@@ -56,6 +56,7 @@ function Get-PatchHealth([switch]$Deep,[switch]$Full,$Folder){
    $check=if($Full){'ScanHealth'}else{'CheckHealth'}
    $params=@{Online=$true;ErrorAction='Stop';WarningAction='Stop'}
    $params[$check]=$true
+   if($script:TraceFile){Write-RunEvent START Servicing.DISM}
    Write-Host "Checking component store ($check). No repair requested."
    $image=Repair-WindowsImage @params
    Finding "Component store / $check" $(if($image.ImageHealthState -eq 'Healthy'){'Clear'}else{'Block'}) $image.ImageHealthState
@@ -70,6 +71,7 @@ function Get-PatchHealth([switch]$Deep,[switch]$Full,$Folder){
   if($Full){
    try{
     if(!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Administrator required.'}
+    if($script:TraceFile){Write-RunEvent START Servicing.SFC}
     Write-Host 'Verifying protected files using SFC /verifyonly. No repairs.'
     $job=Start-Process -FilePath "$env:SystemRoot\System32\sfc.exe" -ArgumentList '/verifyonly' -WindowStyle Hidden -RedirectStandardOutput "$Folder\SFC.txt" -RedirectStandardError "$Folder\SFC-errors.txt" -PassThru -Wait -ErrorAction Stop
     Finding 'Protected files / SFC' Review "Exit $($job.ExitCode). Review SFC.txt and CBS logs before deployment."
@@ -258,7 +260,10 @@ function New-UpdatePack($RequestFile,$Folder){
  if($reqHash -ne (Get-FileHash -LiteralPath $RequestFile).Hash){throw 'Request changed during review.'}
  $issues=@()
  $ProgressPreference='SilentlyContinue'
+ $lookupIndex=0
  $rows=@(foreach($i in $request.Items){
+  $lookupIndex++
+  if($script:TraceFile){Write-RunEvent START Pack.Lookup -Number $lookupIndex -Total $request.Items.Count}
   Write-Host "Checking Microsoft Update Catalog for $($i.KB) | $($i.Decision)"
   try{Resolve-MicrosoftFiles $i $request.Architecture}catch{$issues+="$($i.KB) | Review manually | $($_.Exception.Message)";Write-Warning $issues[-1]}
  })
@@ -272,12 +277,16 @@ function New-UpdatePack($RequestFile,$Folder){
  $known=0L
  foreach($entry in $unique){if($entry.ExpectedBytes){$known+=[long]$entry.ExpectedBytes}}
  if($known -and [io.driveinfo]::new($Folder.Substring(0,1)).AvailableFreeSpace -lt $known){throw 'Insufficient space for known package sizes.'}
+ if($script:TraceFile){Write-RunEvent START Input}
  Write-Host 'Only matching MSU files are supported. Downloads can be several GiB. No installation.'
  if((Read-Host "Download $($unique.Count) files for review? [y/N]") -ne 'Y'){Write-Host 'Plan only. No package created.';return 0}
+ $downloadIndex=0
  $stage=(New-Item -ItemType Directory -Path "$Folder\Pending" -ErrorAction Stop).FullName
  foreach($entry in $unique){
   $dest=Join-Path $stage $entry.File
   try{
+   $downloadIndex++
+   if($script:TraceFile){Write-RunEvent START Pack.Download -Number $downloadIndex -Total $unique.Count}
    Write-Host "Downloading and verifying $($entry.File)"
    Invoke-WebRequest -UseBasicParsing -Uri $entry.Url -MaximumRedirection 0 -TimeoutSec 3600 -OutFile $dest -ErrorAction Stop
    if($entry.ExpectedBytes -and (Get-Item -LiteralPath $dest).Length -ne $entry.ExpectedBytes){throw 'Incomplete download.'}
@@ -310,6 +319,7 @@ function Test-UpdatePack($PackFolder,$Folder,$Base){
  if($m.Schema -ne 1 -or !$m.Files.Count -or $m.RequestSHA256 -notmatch '^[0-9a-f]{64}$'){throw 'Unrecognized pack.'}
  Write-Host "Compare with the independent code from K: $($hash.Substring(0,24))"
  if((Read-Host 'Exact match? [y/N]') -ne 'Y'){throw 'Pack not approved.'}
+ if($script:TraceFile){Write-RunEvent START Pack.Verify}
  $health=Get-PatchHealth
  $library="$Base\Report\Patches"
  if(!(Test-ReportDirectory $library)){throw 'Original local patch scan required.'}

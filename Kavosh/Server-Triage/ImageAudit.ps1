@@ -142,6 +142,106 @@ function Invoke-SignatureReview($Inventory,$Destination,$Depth){
     $summary | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $Destination 'Summary.json') -Encoding UTF8
     return $summary
 }
+# Monitor only the scanner started by this run. Drain both streams concurrently.
+function Read-ScanKey {
+ try{if(![Console]::IsInputRedirected -and [Console]::KeyAvailable){$pressed=[Console]::ReadKey($true);if($pressed.KeyChar -in 's','S','y','Y'){return ([string]$pressed.KeyChar).ToUpperInvariant()};return $pressed.Key.ToString()}}catch{}
+}
+function Get-ScanActivity([long]$Quiet){
+ if($Quiet -ge 600){return 'CHECK NOW: no observed change. Inspect Disk and CPU in Resource Monitor.'}
+ if($Quiet -ge 120){return 'No CPU or log change observed. Disk waits are possible.'}
+ return 'Monitoring CPU and output. File count unknown.'
+}
+function Invoke-WatchedScanner($FilePath,$ArgumentList,$RedirectStandardOutput,$RedirectStandardError,$Label,[int]$TargetCount){
+ $proc=[Diagnostics.Process]::new()
+ $proc.StartInfo.FileName=$FilePath
+ $proc.StartInfo.WorkingDirectory=Split-Path -Parent $FilePath
+ $proc.StartInfo.Arguments=$ArgumentList
+ $proc.StartInfo.UseShellExecute=$false
+ $proc.StartInfo.CreateNoWindow=$true
+ $proc.StartInfo.RedirectStandardOutput=$true
+ $proc.StartInfo.RedirectStandardError=$true
+ $watch=[Diagnostics.Stopwatch]::StartNew()
+ $peak=$null;$longest=$null
+ $previous='';$changed=0;$next=0;$armed=-1;$cancelled=$false;$started=$false
+ $stdoutFile=$null;$stderrFile=$null
+ $canStop=($Label -in 'ClamAV','ClamAVImages' -and [IO.Path]::GetFileName($FilePath) -eq 'clamscan.exe' -and ![Console]::IsInputRedirected -and ![Console]::IsOutputRedirected)
+ $activityFile=[IO.Path]::ChangeExtension($RedirectStandardOutput,'activity.log')
+ $hint=if($canStop){'Press S then Y to stop ClamAV and keep partial evidence.'}else{'See activity log for periodic samples.'}
+ $ProgressPreference='Continue'
+ try{
+  $stdoutFile=[IO.File]::Open($RedirectStandardOutput,'Create','Write','Read')
+  $stderrFile=[IO.File]::Open($RedirectStandardError,'Create','Write','Read')
+  if(!$proc.Start()){throw 'Scanner did not start.'}
+  $started=$true
+  $copyOut=$proc.StandardOutput.BaseStream.CopyToAsync($stdoutFile)
+  $copyErr=$proc.StandardError.BaseStream.CopyToAsync($stderrFile)
+  Write-Host "Scanning | $Label | PID $($proc.Id) | $TargetCount requested targets | $hint" -ForegroundColor Cyan
+  Write-Host "Activity log: $activityFile"
+  if($script:TraceFile){Write-RunEvent START ScanWatch -Number $proc.Id}
+  do{
+   $seconds=[long][math]::Floor($watch.Elapsed.TotalSeconds)
+   $live=!$proc.HasExited
+   if($live -and $canStop){
+    $key=Read-ScanKey
+    if($key -eq 'S'){
+     $armed=$seconds+10
+     Write-Host 'Stop ClamAV and skip remaining antivirus checks? Y within 10 seconds confirms. Other keys continue.' -ForegroundColor Yellow
+    }elseif($key -and $armed -ge $seconds){
+     if($key -eq 'Y' -and !$proc.HasExited){
+      try{$proc.Kill();$cancelled=$true;$script:ScanStopped=$true;$canStop=$false;Write-Host 'Stopping ClamAV. Preserving partial results.'}
+      catch{Write-Warning 'Cannot stop this scanner. Monitoring continues.'}
+     }
+     $armed=-1
+    }
+   }
+   if($live){
+    try{
+     $proc.Refresh()
+     $ticks=$proc.TotalProcessorTime.Ticks
+     $cpu=[math]::Round($ticks/10000000,2)
+     $ram=[math]::Round($proc.WorkingSet64/1MB)
+     $bytes=([IO.FileInfo]::new($RedirectStandardOutput)).Length+([IO.FileInfo]::new($RedirectStandardError)).Length
+     $sample="$ticks/$bytes"
+     if($previous -ne $sample){$changed=$seconds;$previous=$sample}
+     $quiet=$seconds-$changed
+     if($null -eq $peak -or $ram -gt $peak){$peak=$ram}
+     if($null -eq $longest -or $quiet -gt $longest){$longest=$quiet}
+     $metrics="CPU $cpu s cumulative | RAM $ram MiB | output $bytes B | unchanged $quiet s"
+     $note=Get-ScanActivity $quiet
+    }catch{$metrics='Counters unavailable';$note='Check Resource Monitor';$quiet=-1;$cpu=-1}
+    $cursor=[int](10-[math]::Abs(10-([math]::Floor($watch.Elapsed.TotalMilliseconds/400)%20)))
+    $bar='['+('#'*$cursor)+('.'*(10-$cursor))+']'
+    $status="$bar $($watch.Elapsed.ToString('d\.hh\:mm\:ss')) | $metrics"
+    $operation=if($armed -ge $seconds){'Confirm Y to stop. Any other key continues.'}else{"$note $hint"}
+    try{if(![Console]::IsOutputRedirected){Write-Progress -Id 482 -Activity "Kavosh | $Label | PID $($proc.Id) | $TargetCount targets" -Status $status -CurrentOperation $operation -PercentComplete -1}}catch{}
+    if($seconds -ge $next){
+     $next=$seconds+30
+     $line="$([datetime]::UtcNow.ToString('o')) | $Label PID $($proc.Id) | elapsed $seconds s | $metrics | $note"
+     Write-Host $line -ForegroundColor $(if($quiet -ge 120){'Yellow'}else{'Cyan'})
+     try{[io.file]::AppendAllText($activityFile,$line+[environment]::NewLine)}catch{Write-Warning 'Cannot save scanner activity sample.'}
+     if($script:TraceFile){Write-RunEvent INFO ScanWatch -Number $proc.Id -Ms $watch.ElapsedMilliseconds -Quiet $quiet -CpuMs ([long]($cpu*1000))}
+    }
+   }
+  }while(!$proc.WaitForExit(400))
+  $proc.WaitForExit()
+  $copyOut.GetAwaiter().GetResult()|Out-Null
+  $copyErr.GetAwaiter().GetResult()|Out-Null
+  $line="$([datetime]::UtcNow.ToString('o')) | $Label exited $($proc.ExitCode) | stopped=$cancelled | elapsed $([int]$watch.Elapsed.TotalSeconds)s"
+  try{[io.file]::AppendAllText($activityFile,$line+[environment]::NewLine)}catch{}
+  Write-Host $line
+  [pscustomobject]@{ExitCode=$proc.ExitCode;Stopped=$cancelled;PeakSampleMiB=$peak;MaxQuietSeconds=$longest}
+ }finally{
+  if($started -and !$proc.HasExited){
+   if($Label -in 'ClamAV','ClamAVImages'){try{$proc.Kill()}catch{}}
+   [void]$proc.WaitForExit(3000)
+  }
+  if($stdoutFile){$stdoutFile.Dispose()}
+  if($stderrFile){$stderrFile.Dispose()}
+  $proc.Dispose()
+  try{Write-Progress -Id 482 -Activity 'Scanner' -Completed}catch{}
+  if($script:TraceFile){Write-RunEvent $(if($cancelled){'CANCEL'}else{'RETURN'}) ScanWatch -Ms $watch.ElapsedMilliseconds}
+ }
+}
 function Invoke-ImageAudit([string]$BaseDir,[string]$Destination,[string]$Depth,[string]$Receipt) {
     $ErrorActionPreference='Stop'
     [void][IO.Directory]::CreateDirectory($Destination)
@@ -149,6 +249,7 @@ function Invoke-ImageAudit([string]$BaseDir,[string]$Destination,[string]$Depth,
         $inventory=@(Get-ProcessFiles ($Depth.Substring(4)))
         return Invoke-SignatureReview $inventory $Destination $Depth
     }
+    if($script:TraceFile){Write-RunEvent START ImageInventory}
     $inventory=@(Get-ProcessFiles $Depth)
     $files=@($inventory|Where-Object SHA256|ForEach-Object Path|Sort-Object -Unique)
     $text=Join-Path $Destination 'Targets.txt'
@@ -158,10 +259,11 @@ function Invoke-ImageAudit([string]$BaseDir,[string]$Destination,[string]$Depth,
     $code=$null;$state='ERROR';$reason='';$version='';$prepared='';$stale=$false
     try{
         if(!$files.Count){throw 'No eligible local process images.'}
+        if($script:TraceFile){Write-RunEvent START Scanner.Verify}
         $kit=Get-VerifiedClam $BaseDir $Receipt
         $version=$kit.Version;$prepared=$kit.Prepared;$stale=$kit.Stale
         $options='--follow-dir-symlinks=0 --follow-file-symlinks=0 --database="'+$BaseDir+'\Offline\ClamAV\database" --file-list="'+$text+'"'
-        $proc=Start-Process -FilePath $kit.Exe -WorkingDirectory (Split-Path -Parent $kit.Exe) -ArgumentList $options -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+        $proc=Invoke-WatchedScanner $kit.Exe $options $out $err ClamAVImages $files.Count
         $code=$proc.ExitCode
         $results=@{}
         foreach($line in [IO.File]::ReadLines($out)){
@@ -178,11 +280,12 @@ function Invoke-ImageAudit([string]$BaseDir,[string]$Destination,[string]$Depth,
             elseif($detail -ceq 'OK'){$item.Result='No detection reported'}
             if($item.SHA256 -ne $after[$path]){$item.Detail="Image changed or became inaccessible. $detail";$item.Result='Changed'}
         }
-        $state=if($code -eq 1 -or @($inventory|Where-Object Result -eq 'Detection').Count){'REVIEW'}
+        $state=if($proc.Stopped){'PARTIAL'}elseif($code -eq 1 -or @($inventory|Where-Object Result -eq 'Detection').Count){'REVIEW'}
             elseif($null -eq $code -or $code -ne 0){'ERROR'}
             elseif($stale -or (Get-Item -LiteralPath $err).Length -or @($inventory|Where-Object Result -ne 'No detection reported').Count -or
                    (Select-String -LiteralPath $out -Pattern 'Total errors:\s*[1-9]|Scanned files:\s*0\s*$| ERROR$' -Quiet)){'PARTIAL'}else{'OK'}
         $reason='On-disk files only. A scan cannot establish process memory integrity. Review output, errors, engine limits and definition age.'
+        if($proc.Stopped){$reason='Stopped by operator. Image results are incomplete.'}
     }catch{$reason=$_.Exception.Message}
     $inventory | Export-Csv -LiteralPath (Join-Path $Destination 'ProcessImages.csv') -NoTypeInformation -Encoding UTF8
     $summary=[pscustomobject][ordered]@{

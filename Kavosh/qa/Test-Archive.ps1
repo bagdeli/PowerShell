@@ -175,7 +175,7 @@ try{
     function Get-ProcessFiles($depth){
         [pscustomobject]@{ProcessID=1;Path=$example;SHA256=(Get-LogFileHash $example);Result='Unconfirmed';Detail=''}
     }
-    function Start-Process($FilePath,$WorkingDirectory,$ArgumentList,[switch]$NoNewWindow,[switch]$Wait,[switch]$PassThru,$RedirectStandardOutput,$RedirectStandardError){
+    function Invoke-WatchedScanner($FilePath,$ArgumentList,$RedirectStandardOutput,$RedirectStandardError,$Label,$TargetCount){
         if($ArgumentList -notlike '*--file-list=*' -or $ArgumentList -match 'virusTotal|https|--remove'){throw 'invalid local plan'}
         [IO.File]::WriteAllText($RedirectStandardOutput,($example+': '+$script:result))
         [IO.File]::WriteAllText($RedirectStandardError,'')

@@ -1,8 +1,8 @@
 ﻿#requires -Version 5.1
-# Kavosh Windows Suite 4.7.0
+# Kavosh Windows Suite 4.8.0
 [CmdletBinding()]
 param(
- [ValidateSet('Menu','ActiveDirectory','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration','Reports','Patches','Health','Pack','VerifyPack','Dashboard')][string]$Action='Menu',
+ [ValidateSet('Menu','Watch','ActiveDirectory','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration','Reports','Patches','Health','Pack','VerifyPack','Dashboard')][string]$Action='Menu',
  [ValidateSet('Quick','Deep')][string]$Profile='Quick',
  [ValidateRange(1,365)][int]$Days,
  [ValidateRange(16,32768)][int]$LogBudgetMB=512,
@@ -33,10 +33,11 @@ function Enter-RunStep($Name){
  Write-RunEvent START $Name
 }
 try{
+ if($Action -eq 'Watch'){Show-ScannerActivity;exit 0}
  if($Action -eq 'Status'){Show-RunStatus -Follow:$Follow;exit 0}
  if($Follow){throw 'Use -Follow with -Action Status.'}
 $menu=$Action -eq 'Menu' -or $ResumeMenu
-Write-Host 'Kavosh Windows Suite 4.7.0' -ForegroundColor Cyan
+Write-Host 'Kavosh Windows Suite 4.8.0' -ForegroundColor Cyan
 . "$base\Modules\Menu.ps1"
 if($Action -eq 'Migration'){Show-ServiceMigration $base;exit 0}
 if($Action -eq 'Menu'){
@@ -54,6 +55,7 @@ if($Action -eq 'Menu'){
 }
 $logGroup=if($Action -in 'Update','Prepare'){'Updates'}else{'Runs'}
 Start-RunTrace -ResumeId $ResumeId
+Start-KavoshDisplay $Action $script:TraceFile
 Enter-RunStep $Action
 . "$base\Modules\Suite.ps1"
 . "$base\Modules\Portable.ps1"
@@ -67,6 +69,7 @@ if($Action -eq 'ActiveDirectory'){
  Write-Host 'Forest-wide read-only diagnostics. Use an authorized domain account. Kerberos WinRM is required on each remote DC.'
  Write-Host 'Tests every ordered DC pair. Large forests can take significant time. Results contain private infrastructure data.'
  Write-Host 'Microsoft Windows and RSAT tools use applicable Windows license terms. No Microsoft binaries bundled. Tools menu 7 > R for RSAT.'
+ if($menu){Write-RunEvent START Input}
  if($menu -and (Read-Host 'Run on this host and all discovered forest DCs? [y/N]') -ne 'y'){$script:ExitStatus=0;exit 0}
  $reportPath=New-ReportFolder $base ActiveDirectory
  $script:ExitStatus=Invoke-DirectoryHealth $base $reportPath
@@ -207,7 +210,7 @@ if($forensic){
  if($hasKit){
   Enter-RunStep VerifyKit
   $pin=Confirm-FieldKit $base $ApprovalFile
-  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.7.0 release.'}
+  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.8.0 release.'}
  }else{Read-TransferIndex $base Package.csv}
  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.7.0'){Write-Warning 'Older Ready kit. Extended forensic signals unavailable. Refresh with 9 on a connected PC.'}
  $Engine='ClamAV'
@@ -232,9 +235,12 @@ if($forensic){
 if($Action -eq 'Domain' -and ($Mode -ne 'Evidence' -or $OnlineUpdates -or $VerifyKB)){throw 'Use Combined or Host for antivirus or Windows Update options.'}
 [void](Get-LogSelections $ChannelHours ([datetime]::UtcNow))
 Write-RunEvent INFO Plan
+if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.8.0'){
+ Write-Warning 'Older engine. Live scanner details and S/Y cancellation require a fresh 4.8.0 kit. Run 9 on the connected PC.'
+}
 Enter-RunStep CaseFolder
 if($Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.6.0'){
- Write-Warning 'Older kit. For replacement and bundle details run P from the 4.7.0 launcher or refresh the kit with 9.'
+ Write-Warning 'Older kit. For replacement and bundle details run P from the 4.8.0 launcher or refresh the kit with 9.'
 }
 $caseId=if($ResumeId){$ResumeId.Split('-')[-1]}else{[datetime]::UtcNow.ToString('yyyyMMddHHmmss')+[guid]::NewGuid().ToString('N').Substring(0,18)}
 $legacy=$Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.5.1'
@@ -306,9 +312,11 @@ exit $script:ExitStatus
   catch{Write-Warning 'Could not move the legacy case. Its original location is shown below.';$reportPath=$stagedCase}
  }
  if($reportPath -and (Get-Command New-KavoshDashboard -ErrorAction SilentlyContinue)){
+  if($script:DisplayJob){$script:DisplayJob.State.Units='Refreshing dashboard'}
   try{New-KavoshDashboard $PSScriptRoot}catch{Write-Warning 'Dashboard refresh failed. Use D to retry. Original reports are unchanged.'}
  }
  if($reportPath){Show-ReportFolder $reportPath -Incomplete:($script:ExitStatus -in 1,2)}
  elseif($reportGroup -and !$delegated){Write-Host 'No report was created for this run.'}
+ Stop-KavoshDisplay
  $env:KAVOSH_SUPPORT_RUN=$priorRun
 }
