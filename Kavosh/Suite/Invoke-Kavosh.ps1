@@ -1,8 +1,8 @@
 ﻿#requires -Version 5.1
-# Kavosh Windows Suite 4.5.1
+# Kavosh Windows Suite 4.5.2
 [CmdletBinding()]
 param(
- [ValidateSet('Menu','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration','Reports')][string]$Action='Menu',
+ [ValidateSet('Menu','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration','Reports','Patches')][string]$Action='Menu',
  [ValidateSet('Quick','Deep')][string]$Profile='Quick',
  [ValidateRange(1,365)][int]$Days,
  [ValidateRange(16,32768)][int]$LogBudgetMB=512,
@@ -16,7 +16,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 $base=$PSScriptRoot
-$reportGroup=@{Host='Windows';Combined='Combined';Domain='Domain';Offline='Offline';Forensic='Forensics'}[$Action]
+$reportGroup=@{Host='Windows';Combined='Combined';Domain='Domain';Offline='Offline';Forensic='Forensics';Patches='Patches'}[$Action]
 $reportPath=$null
 $stagedCase=$null
 $delegated=$false
@@ -36,7 +36,7 @@ try{
  if($Action -eq 'Status'){Show-RunStatus -Follow:$Follow;exit 0}
  if($Follow){throw 'Use -Follow with -Action Status.'}
 $menu=$Action -eq 'Menu' -or $ResumeMenu
-Write-Host 'Kavosh Windows Suite 4.5.1' -ForegroundColor Cyan
+Write-Host 'Kavosh Windows Suite 4.5.2' -ForegroundColor Cyan
 . "$base\Modules\Menu.ps1"
 if($Action -eq 'Migration'){Show-ServiceMigration $base;exit 0}
 if($Action -eq 'Menu'){
@@ -58,7 +58,13 @@ Enter-RunStep $Action
 . "$base\Modules\Suite.ps1"
 . "$base\Modules\Portable.ps1"
 $forensic=$Action -eq 'Forensic'
-if($UseCatalog -and !$forensic){throw 'UseCatalog requires Forensic.'}
+$cab="$PSScriptRoot\Catalog\wsusscn2.cab"
+if($UseCatalog -and $Action -notin 'Forensic','Offline','Patches'){throw 'UseCatalog requires an offline workflow.'}
+if($Action -eq 'Patches'){
+ if($OnlineUpdates -or $VerifyKB){throw 'Patches only uses the offline catalog. No online queries or installed-KB lookup.'}
+ Assert-PatchFiles $cab
+}
+if($forensic -and (Test-Path -LiteralPath $cab -PathType Leaf)){$UseCatalog=$true}
 if(!$forensic -and $Days -gt 90){throw 'Use Forensic for more than 90 days.'}
 if($forensic){
  if($OnlineUpdates -or $ChannelHours -or $VerifyKB -or $Engine -notin 'Auto','ClamAV' -or $ImageScan -ne 'Off'){throw 'Forensic uses local sources only. Choose Days, Profile, Mode, LogBudgetMB and optional UseCatalog.'}
@@ -68,7 +74,6 @@ if($forensic){
   if(Test-Path -LiteralPath $path){Assert-PortableRoot $path}
  }
  if($ApprovalFile -and !(Test-LocalVolume $ApprovalFile)){throw 'Use a receipt on a local fixed disk.'}
- $cab="$PSScriptRoot\Catalog\wsusscn2.cab"
  if(!$Days){$Days=30}
  if(!$PSBoundParameters.ContainsKey('LogBudgetMB')){$LogBudgetMB=4096}
  if(Test-Path -LiteralPath "$base\Ready\Field.csv"){$base="$base\Ready"}
@@ -86,7 +91,7 @@ if($Action -in 'Host','Domain','Combined','Check','Trust' -and (Test-Path -Liter
  $base=Get-LocalSuite "$base\Ready"
  [void](Confirm-FieldKit $base $ApprovalFile)
  Enter-RunStep $Action
-}elseif($Action -notin 'Status','Check','Trust','VMware','Offline','Forensic'){
+}elseif($Action -notin 'Status','Check','Trust','VMware','Offline','Forensic','Patches'){
  $base=Get-LocalSuite $base
 }
 $offlineQuick=$Action -eq 'Offline'
@@ -94,6 +99,8 @@ if($offlineQuick){
  if(Test-Path -LiteralPath "$base\Ready\Field.csv"){$base="$base\Ready"}
  if(!(Test-Path -LiteralPath "$base\Field.csv")){throw 'Use Start Offline.cmd after option 9 finishes. To import a previous job choose 7 then I.'}
  if($OnlineUpdates -or $VerifyKB -or $ChannelHours){throw 'Offline Quick uses only its local 24-hour plan.'}
+ Assert-PatchFiles $cab
+ $UseCatalog=$true
  $Profile='Quick';$Days=1;$Mode='Quick';$Engine='ClamAV';$ImageScan='Quick'
 }
 switch($Action){
@@ -111,7 +118,7 @@ switch($Action){
 }
 Enter-RunStep Platform
 $os=Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 15
-Assert-SuitePlatform $os $(if($offlineQuick -or $forensic){'Host'}else{$Action})
+Assert-SuitePlatform $os $(if($offlineQuick -or $forensic -or $Action -eq 'Patches'){'Host'}else{$Action})
 Write-Host "Target $env:COMPUTERNAME | $($os.Caption) | $Action"
 if(![Environment]::Is64BitProcess){throw 'Use Start Kavosh.cmd or a 64-bit console.'}
 $admin=([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -131,6 +138,15 @@ if(!$admin -and $Action -ne 'Domain'){
  }
  $script:ExitStatus=$p.ExitCode;exit $script:ExitStatus
 }
+if($Action -eq 'Patches'){
+ Enter-RunStep PatchCheck
+ $id=if($ResumeId){$ResumeId.Split('-')[-1]}else{[guid]::NewGuid().ToString('N')}
+ $reportPath=New-ReportFolder $PSScriptRoot Patches $id
+ . "$PSScriptRoot\Modules\Maintenance.ps1"
+ $outcome=Invoke-OfflinePatchReview $cab $reportPath $os
+ $script:ExitStatus=$outcome
+ exit $script:ExitStatus
+}
 Enter-RunStep Options
 if(!$Days){$Days=if($Profile -eq 'Quick'){1}else{7}}
 . "$PSScriptRoot\LogArchive.ps1"
@@ -146,6 +162,7 @@ if($forensic){
  $linksBefore=Get-LocalLinkCount
  if($linksBefore -ne 0){Write-Warning 'Network isolation cannot be confirmed. Use an isolated host when network silence is required. No adapters will be changed.'}
  if($UseCatalog){
+  Assert-PatchFiles $cab
   if(!(Test-LocalVolume $cab) -or !(Test-Path -LiteralPath $cab -PathType Leaf)){throw 'Copy the full folder including Catalog to a fixed local disk. Prepare with 7 > W.'}
   Assert-PortableRoot (Split-Path $cab -Parent)
  }
@@ -154,7 +171,7 @@ if($forensic){
  if($hasKit){
   Enter-RunStep VerifyKit
   $pin=Confirm-FieldKit $base $ApprovalFile
-  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.5.1 release.'}
+  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.5.2 release.'}
  }else{Read-TransferIndex $base Package.csv}
  $Engine='ClamAV'
  $ImageScan=if($Mode -eq 'Evidence'){'Off'}else{$Mode}
@@ -164,8 +181,9 @@ if($forensic){
  Enter-RunStep VerifyKit
  $base=Get-LocalSuite $base
  $pin=Confirm-FieldKit $base $ApprovalFile
+ if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit cannot use an offline catalog. Refresh with 9 or run P for patches only.'}
  $Action='Host'
- Write-Host 'Offline Quick | 24 hours | cached patch data | ClamAV targeted scan and process files. No downloads or installation.'
+ Write-Host 'Offline Quick | 24 hours | Microsoft offline security catalog | ClamAV targeted scan and process files. No downloads or installation.'
 }elseif($menu){
  if($Action -eq 'Combined'){Write-Host 'Two independent log archives. The selected ZIP budget applies to each.'}
  if($Action -ne 'Domain'){$OnlineUpdates=(Read-Host 'Query Windows Update or WSUS? [y/N, default local cache]') -eq 'y'}
@@ -178,6 +196,9 @@ if($Action -eq 'Domain' -and ($Mode -ne 'Evidence' -or $OnlineUpdates -or $Verif
 [void](Get-LogSelections $ChannelHours ([datetime]::UtcNow))
 Write-RunEvent INFO Plan
 Enter-RunStep CaseFolder
+if($Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.5.2'){
+ Write-Warning 'Older kit. For replacement and bundle details run P from the 4.5.2 launcher or refresh the kit with 9.'
+}
 $caseId=if($ResumeId){$ResumeId.Split('-')[-1]}else{[datetime]::UtcNow.ToString('yyyyMMddHHmmss')+[guid]::NewGuid().ToString('N').Substring(0,18)}
 $legacy=$Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.5.1'
 $reportPath=New-ReportFolder $PSScriptRoot $reportGroup $caseId -Reserve:$legacy

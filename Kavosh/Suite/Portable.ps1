@@ -280,11 +280,12 @@ function New-FieldKit($Source){
  Write-Host 'Using temporary local storage until verification succeeds.'
  Write-Host 'Ignore intermediate work paths. Wait for READY before moving this application folder.'
  Write-Host 'Large downloads can take several minutes per file. Keep this window open.'
- Write-Host 'Downloading the suite, Microsoft utilities, CTLs and ClamAV. No installation or scan of this computer.'
+ Write-Host 'Downloading the security catalog, suite, Microsoft utilities, CTLs and ClamAV. No installation or scan of this computer.'
  Write-Host 'Microsoft terms: https://learn.microsoft.com/en-us/sysinternals/license-terms'
  [void][io.directory]::CreateDirectory($tools)
  Read-TransferIndex $Source 'Package.csv' $tools
  $tasks=[ordered]@{
+  Catalog={Save-SecurityCatalog $Source}
   Release={
    $current=& "$tools\Update-Kavosh.ps1" -Action Check
    if(!$current.SHA256 -or [version]$current.Available -lt [version]$current.Installed -or ($prior -and [version]$current.Available -lt [version]$prior.Version)){throw 'Missing release metadata or older version. Check GitHub.'}
@@ -314,7 +315,7 @@ function New-FieldKit($Source){
  $i=0
  foreach($step in $tasks.Keys){
   $i++
-  Write-Host "[$i/6] $step" -ForegroundColor Cyan
+  Write-Host "[$i/7] $step" -ForegroundColor Cyan
   Write-RunEvent START $step
   try{
    & $tasks[$step]
@@ -329,7 +330,7 @@ function New-FieldKit($Source){
  if($failed.Count){throw "Incomplete downloads: $($failed -join ', '). Freshness not confirmed. No new kit issued. Check connectivity, clock, disk space and vendor limits. Previous kits remain available."}
  $packages=@(Get-ChildItem -LiteralPath $job -Directory -Filter 'KavoshSuite-*')
  if($packages.Count -ne 1){throw 'Expected one verified release folder.'}
- Write-Host '[6/6] Validating and assembling a private offline kit...'
+ Write-Host '[7/7] Validating and assembling a private offline kit...'
  Write-RunEvent START Assemble
  Complete-FieldKit $packages[0].FullName $tools $job $markers $markers.Suite
  Publish-PortableFolder $Source $job -Fresh
@@ -353,11 +354,6 @@ function New-FieldKit($Source){
   }catch{Write-Warning 'Some temporary staging files remain in the local profile.'}
  }
  Write-RunEvent DONE Assemble
- if(Test-Path -LiteralPath "$Source\Catalog\wsusscn2.cab" -PathType Leaf){
-  try{Save-SecurityCatalog $Source}
-  catch{Write-RunEvent ERROR Catalog $_;throw 'The new Ready kit is complete but the optional catalog refresh failed. Check 7 > W before using the catalog.'}
- }
-
 }
 function Confirm-FieldKit($Source,[string]$ApprovalFile){
  $ErrorActionPreference='Stop'
@@ -489,7 +485,7 @@ function Save-SecurityCatalog($Root){
    else{[io.file]::Move($temp+$suffix,$cab+$suffix)}
   }
   Write-RunEvent DONE Catalog
-  Write-Host "Verified $cab. Keep Catalog beside Start Kavosh.cmd. Choose F and opt in on the offline server."
+  Write-Host "Verified $cab. Keep Catalog beside Start Kavosh.cmd. Use P for patches only, 0 for Quick or F for forensics."
  }finally{
   foreach($part in $temp,"$temp.json","$temp.previous","$temp.json.previous"){if([io.file]::Exists($part)){[io.file]::Delete($part)}}
  }

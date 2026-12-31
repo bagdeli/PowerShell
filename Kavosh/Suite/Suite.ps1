@@ -31,10 +31,11 @@ function Read-ForensicPlan([bool]$Kit,[bool]$Catalog){
  }
  $use=$false
  if($Catalog){
-  $answer=Read-Host 'Use Microsoft offline CAB after log export? WUA temporarily registers a scan service and can use substantial memory [y/N/B]'
+  $answer=Read-Host 'Use Microsoft offline CAB after log export? WUA temporarily registers a scan service and can use substantial memory [Y/n/B]'
   if($null -eq $answer -or $answer -eq 'B'){return}
-  $use=$answer -eq 'Y'
- }else{Write-Host 'Patch source: local Windows Update cache. Prepare an optional security catalog with 7 > W on a connected PC.'}
+  $use=$answer -in '','Y'
+  if($answer -notin '','Y','N'){throw 'Invalid patch source. Choose Y, N or B.'}
+ }else{Write-Host 'No CAB. Evidence only with cached patch data. This cannot confirm patch coverage. Prepare with 9 or 7 > W.'}
  $scope=if($pick -eq 'Q'){'Quick'}else{'Deep'}
  $scan=if($pick -eq 'E'){'Evidence'}else{$scope}
  Write-Host "Local host | $n days | $scope channels | ZIP limit $limit MiB | mode $scan | CAB $use"
@@ -122,7 +123,7 @@ function Publish-SuiteCase($Base,$Folder,$Action,$Profile,$Days,$Budget,$HostCod
  $sec=$h.Archive.Entries|Where-Object Channel -eq Security|Select-Object -First 1
  $code=if(!@($parts|Where-Object Path).Count){1}elseif($parts.State -contains 'Review'){3}elseif($parts.Limited -contains $true){2}else{0}
  $m=[ordered]@{
-  SupportLog=([IO.Path]::GetFileName([string]$script:TraceFile));Product='KavoshSuite';Version='4.5.1';Case=(Split-Path $Folder -Leaf);Computer=$env:COMPUTERNAME
+  SupportLog=([IO.Path]::GetFileName([string]$script:TraceFile));Product='KavoshSuite';Version='4.5.2';Case=(Split-Path $Folder -Leaf);Computer=$env:COMPUTERNAME
   CompletedUtc=[datetime]::UtcNow.ToString('o');Action=$Action;Profile=$Profile;RequestedDays=$Days;BudgetMiBPerArchive=$Budget
   ActiveInterfaces=if($Forensic){[ordered]@{Before=$Before;After=$After}}else{$null}
   OfflineForensics=[bool]$Forensic
@@ -237,7 +238,7 @@ function Publish-SuiteCase($Base,$Folder,$Action,$Profile,$Days,$Budget,$HostCod
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'">
 <title>$title | Kavosh</title><style>
 body{background:#eff4f7;color:#19354a;font:16px/1.65 Tahoma,Arial;margin:auto;max-width:1080px;padding:4vw}header{background:#102e48;color:white;padding:2rem;border-radius:20px}img{background:white;border-radius:12px;padding:8px;vertical-align:middle;margin-inline-end:12px}section{margin:18px 0;padding:24px;background:white;border-radius:18px;border:1px solid #d5e0e7}h2{display:inline;margin-inline-end:18px}strong{color:#056052}.Incomplete,.Review{color:#a73521}.Partial{color:#8f5100}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}dl div{padding:14px;background:#f3f7fa;border-radius:12px}dt{font-size:14px}dd{font-size:21px;margin:0;font-weight:bold}a{display:inline-block;background:#08675f;color:white;padding:8px 18px;border-radius:8px;text-decoration:none}.trace{font-family:monospace}p,dd{overflow-wrap:anywhere}
-</style></head><body><header><img width="58" alt="Kavosh" src="data:image/svg+xml;base64,$logo"> Kavosh Windows Suite 4.5.1<h1>$title</h1>
+</style></head><body><header><img width="58" alt="Kavosh" src="data:image/svg+xml;base64,$logo"> Kavosh Windows Suite 4.5.2<h1>$title</h1>
 <p dir="ltr">$(esc $m.Computer) · $Profile · $Days $(tr 'days' 'روز') · $(esc $m.CompletedUtc)</p></header>
 $($body -join [Environment]::NewLine)<footer>$note</footer></body></html>
 "@
@@ -252,4 +253,75 @@ $($body -join [Environment]::NewLine)<footer>$note</footer></body></html>
  $hash=(Get-FileHash -LiteralPath "$Folder\Manifest.csv").Hash
  [IO.File]::WriteAllText("$Folder\Manifest.sha256",$hash)
  [pscustomobject]@{Hash=$hash;Code=$code}
+}
+
+function Assert-PatchFiles($Cab){
+ foreach($path in $Cab,"$Cab.json"){
+  if(![io.file]::Exists($path)){throw 'Missing offline catalog or verification file. On a connected PC choose 9 or 7 > W. Copy the complete Catalog folder beside Start Kavosh.cmd.'}
+ }
+}
+function Invoke-OfflinePatchReview($OfflineCatalog,$root,$os){
+ $OfflineOnly=$true
+ $OnlineUpdates=$false
+ $VerifyKB=''
+ $hot=@()
+ $maintenance=New-MaintenanceState
+ function Log($Text){Write-Host $Text}
+ function Mark($Area,$State,$Count,$Detail){Write-Host "$Area | $State | $Count | $Detail"}
+ [void][io.directory]::CreateDirectory("$root\05_Software")
+ Write-Host 'Using Windows Update Agent offline. A temporary scan service is registered. No patches are downloaded or installed.'
+ Invoke-PatchCheck
+ $maintenance|ConvertTo-Json -Depth 7|Set-Content -LiteralPath "$root\Patches.json" -Encoding UTF8
+ Write-PatchPages $root $maintenance
+ if($maintenance.State -ne 'OfflineCatalog'){
+  Write-Warning 'Incomplete check. Missing update count is unknown. Check Windows Update Agent and refresh with 7 > W.'
+  if($maintenance.State -eq 'ERROR'){return 1}
+  return 2
+ }
+ Write-Host "Applicable security catalog entries: $($maintenance.Pending.Count). Review KB links in Patches.en.html or Patches.fa.html."
+ if($maintenance.Pending.Count){return 3}
+ return 0
+}
+function Write-PatchPages($Path,$Data){
+ function Escape-Patch($v){[net.webutility]::HtmlEncode([string]$v)}
+ foreach($lang in 'fa','en'){
+  function Label($English,$Persian){if($lang -eq 'fa'){$Persian}else{$English}}
+  $dir=Label ltr rtl
+  $title=Label 'Offline security updates' 'بررسی آفلاین وصله‌های امنیتی'
+  $complete=$Data.State -eq 'OfflineCatalog'
+  $summary=if(!$complete){Label 'Incomplete scan. Coverage unknown.' 'بررسی ناقص است. تعداد وصله‌های مورد نیاز مشخص نیست.'}
+   elseif(!$Data.Pending.Count){Label 'No applicable missing updates found in this catalog.' 'در این کاتالوگ وصلهٔ نصب‌نشدهٔ قابل اعمال یافت نشد.'}
+   else{(Label 'Applicable updates to review' 'به‌روزرسانی‌های قابل اعمال برای بازبینی')+' · '+$Data.Pending.Count}
+  $color=if(!$complete){'#982f1c'}else{'#126356'}
+  $page=@(
+   "<!doctype html><html lang='$lang' dir='$dir'><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>$title</title>"
+   "<style>body{font:16px/1.8 Tahoma,Arial;background:#edf3f7;color:#152f45;margin:4%}header,section{background:white;border-radius:16px;padding:24px;margin-bottom:20px;overflow:auto}h2{color:$color}table{width:100%;border-collapse:collapse}td,th{padding:10px;text-align:start;border-bottom:1px solid #d5e0ea}th{background:#e5f2f3}a{color:#075b96}code{overflow-wrap:anywhere}</style>"
+   "<header>Kavosh &middot; $(Escape-Patch $env:COMPUTERNAME)<h1>$title</h1><h2>$summary</h2>"
+   "<p dir='ltr'>$(Escape-Patch $Data.OS) &middot; $(Escape-Patch $Data.Build) &middot; $(Escape-Patch $Data.State)</p>"
+   "<p>$(Label 'Catalog retrieved UTC' 'دریافت کاتالوگ به وقت جهانی') <bdi>$(Escape-Patch $Data.CatalogRetrievedUtc)</bdi><br>$(Label 'Scan UTC' 'زمان بررسی به وقت جهانی') <bdi>$(Escape-Patch $Data.CheckedUtc)</bdi></p>"
+   "<code dir='ltr'>SHA-256 $(Escape-Patch $Data.CatalogSHA256)</code>"
+   "<p dir='ltr'>$(Escape-Patch $Data.Detail)</p></header><section>"
+   if(!$complete){"<p>$(Label 'Check the Windows Update service and refresh the catalog with 7 > W. Do not treat partial results as a complete list.' 'سرویس Windows Update را بررسی و کاتالوگ را با ۷ و سپس W به‌روز کنید. فهرست ناقص مبنای تأیید سلامت نیست.')</p>"}
+   "<p>$(Label 'Open each KB on a connected computer. Match product, version and architecture. Review optional and hidden entries. Install approved packages, restart if necessary and repeat P.' 'پیوند هر KB را روی رایانهٔ متصل باز کنید. محصول، نسخه و معماری را تطبیق دهید و موارد اختیاری و پنهان را بازبینی کنید. پس از نصب بسته‌های تأییدشده و راه‌اندازی مجدد در صورت نیاز، دوباره P را اجرا کنید.')</p>"
+   if($Data.Pending.Count -and !$Data.ExpandedSearch){"<p>$(Label 'Expanded search unavailable. Replacement mapping is limited.' 'جست‌وجوی تکمیلی در دسترس نبود. ارتباط جایگزینی‌ها ناقص است.')</p>"}
+   "<p>$(Label 'Replaces lists older updates on the same update chain. Includes lists bundled components. After successful installation rescan before obtaining those older entries separately. Blank cells mean no mapped KB. Review Updates-Relations.csv for IDs and chain depth.' 'ستون جایگزین، وصله‌های قدیمی‌تر همان زنجیره را نشان می‌دهد. ستون شامل، اجزای داخل بسته را نشان می‌دهد. پس از نصب موفق بستهٔ اصلی و پیش از دریافت جداگانهٔ این موارد دوباره بررسی کنید. خانهٔ خالی یعنی ارتباطی به شمارهٔ KB مشخص پیدا نشده است. شناسه‌ها و عمق زنجیره در Updates-Relations.csv ثبت می‌شوند.')</p>"
+   "<table><tr><th>Microsoft Update Catalog</th><th>$(Label 'Action' 'اقدام')</th><th>$(Label 'Replaces' 'جایگزین این وصله‌ها')</th><th>$(Label 'Includes' 'شامل این وصله‌ها')</th><th>$(Label 'IDs without KB' 'شناسه‌های بدون KB')</th><th>$(Label 'Update' 'به‌روزرسانی')</th><th>$(Label 'Severity' 'شدت')</th><th>$(Label 'Optional / hidden' 'اختیاری / پنهان')</th></tr>"
+   foreach($row in $Data.Pending){
+    $links=@(foreach($kb in $row.KB -split ', '){
+     if($kb -cmatch '^KB[0-9]{4,10}$'){"<a href='https://www.catalog.update.microsoft.com/Search.aspx?q=$kb' target='_blank' rel='noopener noreferrer'>$kb</a>"}
+    })
+    if(!$links.Count){$links=@(Label 'No KB provided' 'فاقد شناسهٔ KB')}
+    $action=switch($row.Decision){
+     Install {Label 'Install after approval' 'پس از تأیید نصب شود'}
+     Policy {Label 'Check policy and optional status' 'سیاست سازمان و وضعیت اختیاری بررسی شود'}
+     Rescan {Label 'Restart pending. Rescan after restart' 'راه‌اندازی مجدد در انتظار است. سپس بازبینی شود'}
+     Review {Label 'Review identity or conflicting offers' 'شناسه یا تداخل پیشنهادها بررسی شود'}
+     default {Label 'Unknown' 'نامشخص'}
+    }
+    "<tr><td>$($links -join '<br>')</td><td>$action</td><td dir='ltr'>$(Escape-Patch $row.SupersedesKB)</td><td dir='ltr'>$(Escape-Patch $row.IncludesKB)</td><td>$(Escape-Patch $row.UnmappedIDs)</td><td dir='ltr'>$(Escape-Patch $row.Title)<br><small>$(Escape-Patch $row.UpdateID)</small></td><td>$(Escape-Patch $row.Severity)</td><td>$(Escape-Patch $row.Optional) / $(Escape-Patch $row.Hidden)</td></tr>"
+   }
+   "</table><p>$(Label 'Coverage is limited to this Microsoft security catalog. No installation was performed.' 'پوشش محدود به همین کاتالوگ امنیتی مایکروسافت است. نصبی انجام نشد.')</p></section></html>"
+  )
+  [io.file]::WriteAllText("$Path\Patches.$lang.html",($page -join [environment]::NewLine))
+ }
 }

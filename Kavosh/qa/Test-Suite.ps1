@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-4.5.1"
+$root="$Build\KavoshSuite-4.5.2"
 . "$root\Modules\Suite.ps1"
 $exe=(Get-Process -Id $PID).Path
 $count=0
@@ -46,9 +46,17 @@ Confirm-Suite ($LASTEXITCODE -eq 0) 'verify'
  foreach($a in '45','','Y'){$answers.Enqueue($a)}
  $plan=Read-ForensicPlan $false $false
  Confirm-Suite ($plan.Days -eq 45 -and $plan.Mode -eq 'Evidence' -and $plan.Profile -eq 'Deep') 'evidence without kit'
+ foreach($a in '30','Q','','','Y'){$answers.Enqueue($a)}
+ $plan=Read-ForensicPlan $true $true
+ Confirm-Suite ($plan.Catalog -and !$answers.Count) 'default to local CAB'
+ foreach($a in '30','Q','','n','Y'){$answers.Enqueue($a)}
+ $plan=Read-ForensicPlan $true $true
+ Confirm-Suite (!$plan.Catalog) 'opt out of CAB'
  $answers.Enqueue('B')
  Confirm-Suite (!(Read-ForensicPlan $true $false)) 'cancel'
 }
+$blocked=& $exe -NoProfile -NonInteractive -File "$root\Invoke-Kavosh.ps1" -Action Patches
+Confirm-Suite ($LASTEXITCODE -eq 1 -and ($blocked -join ' ') -match 'Missing offline catalog') 'no silent fallback if catalog missing'
 $blocked=& $exe -NoProfile -NonInteractive -File "$root\Invoke-Kavosh.ps1" -Action Forensic -OnlineUpdates
 Confirm-Suite ($LASTEXITCODE -eq 1 -and ($blocked -join ' ') -match 'local sources only') 'offline guard'
 $h.Archive.Entries[0].FromUtc='2026-01-01T00:00:00Z'
@@ -94,11 +102,17 @@ foreach($ext in '.html','.fa.html'){
     'Microsoft.Update.Session' {
      $s=[pscustomobject]@{ClientApplicationID=''}
      $s|Add-Member ScriptMethod CreateUpdateSearcher {
-      $search=[pscustomobject]@{Online=$true;ServiceID='';ServerSelection=0}
+      $search=[pscustomobject]@{Online=$true;ServiceID='';ServerSelection=0;IncludePotentiallySupersededUpdates=$false}
       $search|Add-Member ScriptMethod Search {
        if($this.Online -or $this.ServerSelection -ne 3 -or $this.ServiceID -ne 'mock-service'){throw 'Incorrect offline source'}
        if($testFailure){throw 'Simulated search failure'}
-       @{ResultCode=2;Warnings=@();Updates=@(@{KBArticleIDs=@('1234567');Title='Example';Identity=@{UpdateID='example';RevisionNumber=2}})}
+       $rows=@(@{KBArticleIDs=@('1234567');Title='Example';Identity=@{UpdateID='example';RevisionNumber=2};BrowseOnly=$false;IsHidden=$false;SupersededUpdateIDs=@('older','missing');BundledUpdates=@(@{KBArticleIDs=@('1111111');Identity=@{UpdateID='part'}})})
+       if($this.IncludePotentiallySupersededUpdates){
+        $rows+=@{KBArticleIDs=@('2222222');Identity=@{UpdateID='older'};SupersededUpdateIDs=@('oldest')}
+        $rows+=@{KBArticleIDs=@('3333333');Identity=@{UpdateID='oldest'}}
+        $rows+=@{KBArticleIDs=@('9999999');Identity=@{UpdateID='unrelated'}}
+       }
+       @{ResultCode=2;Warnings=@();Updates=$rows}
       }
       $search
      }
@@ -120,12 +134,42 @@ foreach($ext in '.html','.fa.html'){
   [pscustomobject]@{Rows=@(& $ScriptBlock @ArgumentList);State='Completed'}
  }
  function Wait-Job($job,$Timeout){$job}
+ $example=Convert-PatchRow @{Identity=@{UpdateID='first'};KBArticleIDs=@('1000001');IsHidden=$false;BrowseOnly=$false}
+ $model=@{Pending=@($example);State='OfflineCatalog'}
+ foreach($flag in 'Hidden','Optional','Superseded'){
+  $example.$flag=$true
+  Set-PatchDecisions $model @() $true
+  Confirm-Suite ($example.Decision -in 'Policy','Review') "no automatic selection for $flag"
+  $example.$flag=$false
+ }
+ $model.Reboot=$true
+ Set-PatchDecisions $model @() $true
+ Confirm-Suite ($example.Decision -eq 'Rescan') 'restart pending'
+ $model.Reboot=$false
+ $example.ReplacedIDs='first'
+ Set-PatchDecisions $model @() $true
+ Confirm-Suite ($example.Decision -eq 'Review') 'cyclic replacement cannot approve install'
+ $model.State='PARTIAL'
+ Set-PatchDecisions $model @() $false
+ Confirm-Suite ($example.Decision -eq 'Unknown') 'no recommendation from partial scan'
  function Receive-Job($job){$job.Rows}
  function Remove-Job($job,[switch]$Force){}
  foreach($testFailure in $false,$true){
   $script:released=$false
   $maintenance=New-MaintenanceState
   Invoke-PatchCheck
+  $status=Invoke-OfflinePatchReview $OfflineCatalog $root ([pscustomobject]@{Version='10.0';Caption='Windows <demo>'})
+  $page=[io.file]::ReadAllText("$root\Patches.fa.html")
+  Confirm-Suite ($page.Contains('&lt;demo&gt;') -and (Test-Path "$root\Patches.en.html") -and (Test-Path "$root\Patches.json")) 'bilingual patch review'
+  if(!$testFailure){
+   Confirm-Suite ($status -eq 3 -and $page.Contains('Search.aspx?q=KB1234567')) 'link for applicable KB'
+   Confirm-Suite ($maintenance.Pending.Count -eq 1 -and $maintenance.Pending[0].Decision -eq 'Install') 'primary result only'
+   Confirm-Suite ($page.Contains('KB2222222') -and $page.Contains('KB3333333') -and !$page.Contains('KB9999999')) 'only explicit chains'
+   Confirm-Suite ($maintenance.Pending[0].IncludesKB -eq 'KB1111111' -and $maintenance.Pending[0].UnmappedIDs -eq 1) 'bundle and unmapped IDs'
+   Confirm-Suite (@(Import-Csv "$root\05_Software\Updates-Relations.csv").Count -eq 4) 'relationship evidence'
+  }else{
+   Confirm-Suite ($status -eq 1 -and $page.Contains('ERROR')) 'unknown coverage on error'
+  }
   Confirm-Suite $script:released "release temporary catalog service on failure=$testFailure"
   if($testFailure){Confirm-Suite ($maintenance.State -eq 'ERROR') 'no silent fallback to cache'}
   else{Confirm-Suite ($maintenance.State -eq 'OfflineCatalog' -and $maintenance.Pending[0].KB -eq 'KB1234567') 'offline WUA metadata'}

@@ -7,13 +7,14 @@ function Get-KavoshRoutes([ValidateSet('Home','Updates','Migration')]$Page){
    'ASSESSMENT|3|Domain|Domain membership and Group Policy|LAN'
    'ASSESSMENT|4|Trust|Compare trusted and blocked roots with saved lists|Offline'
    'ASSESSMENT|5|VMware|Review ESXi and vCenter logins and VM events|LAN'
+   'ASSESSMENT|P|Patches|Find missing security updates using local CAB|Offline'
    'FORENSICS|0|Offline|Quick scan of last 24 hours (requires Ready kit)|Offline'
    'FORENSICS|F|Forensic|Forensics - choose days, logs and scanner depth|Offline'
    'SERVICE MIGRATION|M|Migration|Migrate DHCP - check, back up, restore and verify|Local'
    'REPORTS|R|Reports|Find and open recent reports by date and type|Read'
    'TOOLS AND SUPPORT|6|Check|Check platform and package|Read'
    'TOOLS AND SUPPORT|7|Update|Updates, catalogs and optional tools|Menu'
-   'TOOLS AND SUPPORT|9|Prepare|Prepare portable app, AV engines and trust lists|Online'
+   'TOOLS AND SUPPORT|9|Prepare|Prepare app, AV, trust lists and patch catalog|Online'
    'TOOLS AND SUPPORT|8|Status|Show recent suite activity and log paths|Read'
   }
   Updates {
@@ -57,7 +58,7 @@ function Read-KavoshPage($Page,$Root){
     if($recent){Write-Host "Latest accessible report: $($recent.Path)" -ForegroundColor Green}
    }catch{Write-Host 'Report history is unavailable. Check access to Report.'}
    $kit=if((Test-Path -LiteralPath "$Root\Ready\Field.csv") -or (Test-Path -LiteralPath "$Root\Field.csv")){'present'}else{'absent'}
-   $cat=if(Test-Path -LiteralPath "$Root\Catalog\wsusscn2.cab"){'present'}else{'absent'}
+   $cat=if((Test-Path -LiteralPath "$Root\Catalog\wsusscn2.cab") -and (Test-Path -LiteralPath "$Root\Catalog\wsusscn2.cab.json")){'present'}else{'absent'}
    Write-Host "$env:COMPUTERNAME | Kit $kit | Catalog $cat | Files checked at use"
   }
   if($Page -eq 'Updates' -and (Test-Path -LiteralPath "$Root\Ready\Field.csv")){
@@ -76,7 +77,7 @@ function Read-KavoshPage($Page,$Root){
   if($answer -eq '?'){
    Write-Host 'Local uses this host. LAN can contact internal systems. Online needs internet.'
    Write-Host 'Change can modify this host. Check the target before confirming.'
-   Write-Host 'Prepare with 9 and optionally 7 > W. Forensics uses F. DHCP needs no scanner kit.'
+   Write-Host '9 prepares all tools. 7 > W refreshes only the catalog. P checks patches offline.'
    Write-Host 'Review support logs with 8. Transfer private evidence only over approved channels.'
    continue
   }

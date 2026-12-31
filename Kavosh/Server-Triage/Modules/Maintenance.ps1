@@ -1,12 +1,76 @@
 # Windows Update applicability. Never install updates or alter the selected service.
 function Convert-PatchRow($u){
  $kb=@(foreach($n in $u.KBArticleIDs){if($n -match '^(KB)?([0-9]{4,10})$'){'KB'+$Matches[2]}})
+ $linksOK=$true
+ $replaced=@();$parts=@()
+ try{
+  $replaced=@(foreach($id in $u.SupersededUpdateIDs){if($id){[string]$id}})
+  $parts=@(foreach($child in $u.BundledUpdates){
+   $partKB=@(foreach($n in $child.KBArticleIDs){if($n -match '^(KB)?([0-9]{4,10})$'){'KB'+$Matches[2]}})
+   if($child.Identity.UpdateID){[string]$child.Identity.UpdateID+'|'+($partKB -join ', ')}
+  })
+ }catch{$linksOK=$false}
  [pscustomobject]@{
+  ReplacedIDs=$replaced -join ';';BundleIDs=$parts -join ';';MetadataRead=$linksOK;Superseded=$u.IsSuperseded
   KB=$kb -join ', ';Title=$u.Title;Severity=$u.MsrcSeverity;Category=(@($u.Categories | ForEach-Object Name) -join ', ')
   Optional=$u.BrowseOnly;Hidden=$u.IsHidden;Downloaded=$u.IsDownloaded;RebootBehavior=$u.InstallationBehavior.RebootBehavior
   Revision=$u.Identity.RevisionNumber;UpdateID=$u.Identity.UpdateID
   Catalog=(@(foreach($id in $kb){"https://www.catalog.update.microsoft.com/Search.aspx?q=$id"}) -join ' ')
   LastRevisionUtc=if($u.LastDeploymentChangeTime){$u.LastDeploymentChangeTime.ToUniversalTime().ToString('o')}
+ }
+}
+function Set-PatchDecisions($Data,$Extra,[bool]$Expanded){
+ # The standard WUA result is authoritative. Never promote expanded-only records to install candidates.
+ $lookup=@{}
+ $primary=@{}
+ foreach($row in @($Extra)+@($Data.Pending)){
+  if($row.UpdateID){$lookup[[string]$row.UpdateID]=$row}
+ }
+ foreach($row in $Data.Pending){if($row.UpdateID){$primary[[string]$row.UpdateID]=$true}}
+ $edges=New-Object 'System.Collections.Generic.List[object]'
+ $collision=@{}
+ foreach($row in $Data.Pending){
+  $queue=New-Object Collections.Queue
+  foreach($id in ($row.ReplacedIDs -split ';')){if($id){$queue.Enqueue(@{Id=$id;Via=$row.UpdateID;Depth=1})}}
+  $seen=@{}
+  while($queue.Count){
+   $entry=$queue.Dequeue()
+   $id=$entry.Id
+   if($id -eq $row.UpdateID){$collision[$id]=$true;continue}
+   if($seen[$id]){continue}
+   $seen[$id]=$true
+   $older=$lookup[$id]
+   if($primary[$id]){$collision[$id]=$true;$collision[$row.UpdateID]=$true}
+   $edges.Add([pscustomobject]@{ParentID=$row.UpdateID;ParentKB=$row.KB;Relation='Supersedes';RelatedID=$id;RelatedKB=$older.KB;ViaID=$entry.Via;Depth=$entry.Depth;AlsoOffered=[bool]$primary[$id]})
+   foreach($next in ($older.ReplacedIDs -split ';')){
+    if($next -and !$seen[$next]){$queue.Enqueue(@{Id=$next;Via=$id;Depth=($entry.Depth+1)})}
+   }
+  }
+  foreach($part in ($row.BundleIDs -split ';')){
+   if(!$part){continue}
+   $pair=$part.Split('|')
+   $id=$pair[0]
+   if(!$id -or $id -eq $row.UpdateID){continue}
+   $kb=if($pair[1]){$pair[1]}else{$lookup[$id].KB}
+   if($primary[$id]){$collision[$id]=$true;$collision[$row.UpdateID]=$true}
+   $edges.Add([pscustomobject]@{ParentID=$row.UpdateID;ParentKB=$row.KB;Relation='Bundles';RelatedID=$id;RelatedKB=$kb;ViaID=$row.UpdateID;Depth=1;AlsoOffered=[bool]$primary[$id]})
+  }
+ }
+ $Data.Relations=$edges.ToArray()
+ $Data.ExpandedSearch=$Expanded
+ foreach($row in $Data.Pending){
+  $related=@($edges|Where-Object ParentID -eq $row.UpdateID)
+  $decision=if($Data.State -notin 'OfflineCatalog','OK'){'Unknown'}
+   elseif(!$row.UpdateID -or !$row.KB -or !$row.MetadataRead -or $row.Superseded -or $collision[$row.UpdateID]){'Review'}
+   elseif($row.Hidden -or $row.Optional -or $null -eq $row.Hidden -or $null -eq $row.Optional){'Policy'}
+   elseif($Data.Reboot){'Rescan'}
+   else{'Install'}
+  $old=@($related|Where-Object Relation -eq 'Supersedes'|ForEach-Object RelatedKB|Where-Object {$_}|Sort-Object -Unique)
+  $bundles=@($related|Where-Object Relation -eq 'Bundles'|ForEach-Object RelatedKB|Where-Object {$_}|Sort-Object -Unique)
+  $row|Add-Member -Force -NotePropertyMembers @{
+   Decision=$decision;SupersedesKB=$old -join ' | ';IncludesKB=$bundles -join ' | '
+   UnmappedIDs=@($related|Where-Object {!$_.RelatedKB}).Count
+  }
  }
 }
 function Compare-KBState($Requested,$Pending,$Installed,$Success,$Restart){
@@ -42,7 +106,7 @@ function Invoke-PatchCheck {
    $age=([datetime]::UtcNow-$fetched).TotalDays
    $maintenance.CatalogRetrievedUtc=$fetched.ToString('o')
    $maintenance.CatalogSHA256=$digest
-   if($age -gt 30 -or $age -lt -1){Mark 'Catalog age' PARTIAL 1 'Check the clock or refresh the offline catalog. Retrieval time is not the publication date.'}
+   if($age -gt 30 -or $age -lt -1){$maintenance.CatalogAgeWarning=$true;Mark 'Catalog age' PARTIAL 1 'Check the clock or refresh the offline catalog. Retrieval time is not the publication date.'}
   }
   $code=(Get-Command Convert-PatchRow -CommandType Function).Definition
   $job=Start-Job -ArgumentList $live,([bool]$VerifyKB),$code,([string]$OfflineCatalog) -ScriptBlock {
@@ -61,8 +125,26 @@ function Invoke-PatchCheck {
     $search.ServiceID=[string]$svc.ServiceID
    }
    $search.Online=$online
-   $result=$search.Search("IsInstalled=0 and Type='Software'")
+   $criteria="IsInstalled=0 and Type='Software'"
+   $search.IncludePotentiallySupersededUpdates=$false
+   $result=$search.Search($criteria)
    foreach($item in $result.Updates){& $convert $item}
+   $expanded=$false
+   if($package -and $result.ResultCode -eq 2 -and $result.Updates.Count){
+    try{
+     $search.IncludePotentiallySupersededUpdates=$true
+     $all=$search.Search($criteria)
+     if($all.ResultCode -eq 2 -and !$all.Warnings.Count){
+      foreach($item in $all.Updates){
+       $extra=& $convert $item
+       $extra|Add-Member NoteProperty ExpandedOnly $true
+       $extra
+      }
+      $expanded=$true
+     }
+    }catch{$expanded=$false}
+    finally{$search.IncludePotentiallySupersededUpdates=$false}
+   }
    $ids=@();$check='No installed lookup requested'
    if($verify){
     try{
@@ -72,7 +154,7 @@ function Invoke-PatchCheck {
      foreach($u in $have.Updates){foreach($n in $u.KBArticleIDs){if($n -match '^\d+$'){$ids+=('KB'+$n)}}}
     }catch{$check=$_.Exception.Message}
    }
-   [pscustomobject]@{SearchCode=[int]$result.ResultCode;Restart=(New-Object -ComObject Microsoft.Update.SystemInfo).RebootRequired;IDs=$ids;InstalledQuery=$check;Warnings=(@($result.Warnings|ForEach-Object Message) -join ' | ')}
+   [pscustomobject]@{Expanded=$expanded;SearchCode=[int]$result.ResultCode;Restart=(New-Object -ComObject Microsoft.Update.SystemInfo).RebootRequired;IDs=$ids;InstalledQuery=$check;Warnings=(@($result.Warnings|ForEach-Object Message) -join ' | ')}
    }finally{
     if($svc){[void]$manager.RemoveService([string]$svc.ServiceID)}
    }
@@ -82,14 +164,16 @@ function Invoke-PatchCheck {
   if(!(Wait-Job $job -Timeout $timeout)){throw "Windows Update timed out after $timeout seconds. Check available memory and service status."}
   $items=@(Receive-Job $job -ErrorAction Stop)
   $meta=$items|Where-Object SearchCode|Select-Object -First 1
-  $maintenance.Pending=@($items|Where-Object UpdateID|Select-Object KB,Title,Severity,Category,Optional,Hidden,Downloaded,RebootBehavior,Revision,UpdateID,Catalog,LastRevisionUtc)
+  $maintenance.Pending=@($items|Where-Object {$_.UpdateID -and !$_.ExpandedOnly}|Select-Object KB,Title,Severity,Category,Optional,Hidden,Downloaded,RebootBehavior,Revision,UpdateID,Catalog,LastRevisionUtc,ReplacedIDs,BundleIDs,MetadataRead,Superseded)
   if(!$meta){throw 'Windows Update returned no search status.'}
   $maintenance.Reboot=$meta.Restart
   $maintenance.Detail="Result $($meta.SearchCode). $($meta.InstalledQuery). $($meta.Warnings)"
   $installed+=@($meta.IDs)
-  $success=$meta.SearchCode -eq 2
+  $success=$meta.SearchCode -eq 2 -and !$maintenance.CatalogAgeWarning -and !$meta.Warnings
   if($VerifyKB -and $meta.InstalledQuery -ne 'Installed search result 2'){$success=$false}
   $maintenance.State=if(!$success){'PARTIAL'}elseif($OfflineCatalog){'OfflineCatalog'}elseif(!$live){'Cached'}else{'OK'}
+  $extras=@(if($meta.Expanded){$items|Where-Object ExpandedOnly})
+  Set-PatchDecisions $maintenance $extras ([bool]$meta.Expanded)
   $state=if($success){'OK'}else{'PARTIAL'}
   Mark 'Windows Update' $state $maintenance.Pending.Count "$($maintenance.Source). $($maintenance.Detail)"
  }catch{
@@ -97,7 +181,7 @@ function Invoke-PatchCheck {
   Mark 'Windows Update' ERROR 0 $maintenance.Detail
  }finally{if($job){Remove-Job $job -Force -ErrorAction SilentlyContinue}}
  $maintenance.Verification=@(Compare-KBState $VerifyKB $maintenance.Pending $installed ($success -and $live) $maintenance.Reboot)
- foreach($key in 'Pending','Verification'){
+ foreach($key in 'Pending','Verification','Relations'){
   if($maintenance[$key].Count){$maintenance[$key] | Export-Csv -LiteralPath "$root\05_Software\Updates-$key.csv" -NoTypeInformation -Encoding UTF8}
  }
 }

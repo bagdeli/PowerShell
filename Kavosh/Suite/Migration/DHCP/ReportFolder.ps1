@@ -6,7 +6,7 @@ function Test-ReportDirectory([string]$Path){
  }
  return $true
 }
-function New-ReportFolder($Root,[ValidateSet('Windows','Combined','Domain','Offline','Forensics','Certificates','VMware','Readiness','Tools','VMwareTools','Updates','DHCP')]$Group,[string]$Id,[switch]$Reserve){
+function New-ReportFolder($Root,[ValidateSet('Windows','Combined','Domain','Offline','Forensics','Certificates','VMware','Readiness','Tools','VMwareTools','Updates','Patches','DHCP')]$Group,[string]$Id,[switch]$Reserve){
  if(!$Id){$Id=[datetime]::UtcNow.ToString('yyyyMMdd-HHmmss')+'-'+[guid]::NewGuid().ToString('N').Substring(0,10)}
  if($Id -notmatch '^([a-f0-9]{32}|\d{8}-\d{6}-[a-f0-9]{10})$'){throw 'Invalid report ID.'}
  if(!(Test-ReportDirectory $Root)){throw 'Use a writable private application folder on a local fixed drive without links.'}
