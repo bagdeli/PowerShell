@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-4.1.0"
+$root="$Build\KavoshSuite-4.1.1"
 . "$root\Modules\Suite.ps1"
 $exe=(Get-Process -Id $PID).Path
 $count=0

@@ -8,6 +8,9 @@ if not exist "%DoctorPS%" (
   pause >nul
   exit /b 1
 )
+set "KAVOSH_ENTRY=%~dp0Invoke-KavoshDomainDoctor.ps1"
+call "%~dp0Update.cmd" -CheckPolicy
+if errorlevel 1 exit /b %errorlevel%
 if "%~1"=="" (
   "%DoctorPS%" -NoLogo -NoProfile -File "%~dp0Invoke-KavoshDomainDoctor.ps1" -Interactive
 ) else (

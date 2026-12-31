@@ -3,6 +3,9 @@ setlocal
 title Kavosh Server Triage - KIRP
 set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 if exist "%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe" set "PS=%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+set "KAVOSH_ENTRY=%~dp0Collect.ps1"
+call "%~dp0Update.cmd" -CheckPolicy
+if errorlevel 1 exit /b %errorlevel%
 "%PS%" -NoProfile -File "%~dp0Collect.ps1" -Interactive
 set "RC=%errorlevel%"
 if "%RC%"=="3" echo Scanner review needed. Inspect 09_Scan and Coverage.csv.

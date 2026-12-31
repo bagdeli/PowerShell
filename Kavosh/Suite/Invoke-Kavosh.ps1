@@ -1,5 +1,5 @@
 ﻿#requires -Version 5.1
-# Kavosh Windows Suite 4.1.0
+# Kavosh Windows Suite 4.1.1
 [CmdletBinding()]
 param(
  [ValidateSet('Menu','Check','Host','Combined','Domain','Trust','VMware','Update','Status')][string]$Action='Menu',
@@ -30,7 +30,7 @@ try{
  if($Action -eq 'Status'){Show-RunStatus -Follow:$Follow;exit 0}
  if($Follow){throw 'Use -Follow with -Action Status.'}
 $menu=$Action -eq 'Menu' -or $ResumeMenu
-Write-Host 'Kavosh Windows Suite 4.1.0' -ForegroundColor Cyan
+Write-Host 'Kavosh Windows Suite 4.1.1' -ForegroundColor Cyan
 if($Action -eq 'Menu'){
  Write-Host '1  Local Windows assessment and CA review (client or server)'
  Write-Host '2  Combined Windows + domain and GPO assessment (uses internal network)'
