@@ -14,8 +14,8 @@ function Copy-SuiteFile($source,$target){
  [void][IO.Directory]::CreateDirectory((Split-Path $target -Parent))
  [io.file]::Copy($source,$target)
 }
-foreach($file in 'Start Kavosh.cmd','Show Status.cmd','Diagnostics.ps1','Invoke-Kavosh.ps1','Suite.ps1','Export-TrustKit.ps1','Update.cmd','Tool.json','README.md','AGENTS.md'){
- $name=if($file -eq 'Suite.ps1'){'Modules/Suite.ps1'}else{$file}
+foreach($file in 'Start Kavosh.cmd','Portable.ps1','Prepare Offline.cmd','Start Offline.cmd','Show Status.cmd','Diagnostics.ps1','Invoke-Kavosh.ps1','Suite.ps1','Export-TrustKit.ps1','Update.cmd','Tool.json','README.md','AGENTS.md'){
+ $name=if($file -in 'Suite.ps1','Portable.ps1'){"Modules/$file"}else{$file}
  Copy-SuiteFile "$src\Suite\$file" "$folder\$name"
 }
 foreach($part in 'Server-Triage','Domain-Doctor'){

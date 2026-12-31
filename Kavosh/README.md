@@ -1,10 +1,10 @@
-# Kavosh Windows Suite 4.1.1
+# Kavosh Windows Suite 4.2.0
 
-[دریافت بستهٔ یکپارچه](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v4.1.1/KavoshSuite-4.1.1.zip) · [راهنما](Suite/README.md) · [تحلیل و AI](Suite/AGENTS.md)
+[دریافت بستهٔ یکپارچه](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v4.2.0/KavoshSuite-4.2.0.zip) · [راهنما](Suite/README.md) · [تحلیل و AI](Suite/AGENTS.md)
 
 نسخهٔ جدید، بررسی ویندوز، اعتماد، امنیت، دامنه و GPO را با یک منو و یک پرونده ارائه می‌کند. ZIP را روی دیسک محلی استخراج و `Start Kavosh.cmd` را اجرا کنید. دو پوشهٔ Server-Triage و Domain-Doctor در مخزن، سورس موتورهای تخصصی هستند. برای نصب از ZIP یکپارچه استفاده کنید.
 
-[هش فایل‌های انتشار](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v4.1.1/SHA256SUMS.txt) را کنترل کنید. اگر سیاست سازمان به تأیید مستقل نیاز دارد، هش مصوب را از مسیر دیگری دریافت کنید. فایل‌ها امضای Authenticode ندارند. برای کار در محیط حساس، نسخه را ابتدا در آزمایشگاه و تحت سیاست اجرای همان سازمان اعتبارسنجی کنید.
+[هش فایل‌های انتشار](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v4.2.0/SHA256SUMS.txt) را کنترل کنید. اگر سیاست سازمان به تأیید مستقل نیاز دارد، هش مصوب را از مسیر دیگری دریافت کنید. فایل‌ها امضای Authenticode ندارند. برای کار در محیط حساس، نسخه را ابتدا در آزمایشگاه و تحت سیاست اجرای همان سازمان اعتبارسنجی کنید.
 
 هر دو ابزار گزارش فارسی و انگلیسی، آرشیو فشردهٔ قابل تأیید، بازهٔ جداگانه برای هر کانال، نمایش گسترهٔ واقعی Security، ثبت عامل و هدف رخدادها و اسکن اختیاری آفلاین فایل‌های پردازش دارند. [گزارش فارسی سرور](Server-Triage/examples/Example-Report.fa.html) و [گزارش فارسی دامنه](Domain-Doctor/examples/Example-Report.fa.html) را کنار نمونهٔ انگلیسی نگه دارید. راهنمای هر ابزار شامل تنظیمات سریع، عمیق و پیشرفته است.
 
@@ -36,6 +36,7 @@ $build = Join-Path $env:TEMP ('Kavosh-build-' + [guid]::NewGuid().ToString('N'))
 .\qa\Test-Suite.ps1 -Build $build
 .\qa\Test-Diagnostics.ps1 -Build $build
 .\qa\Test-Policy.ps1 -Build $build
+.\qa\Test-Portable.ps1 -Build $build
 .\qa\Test-Release.ps1 -Build "$build\components"
 ```
 

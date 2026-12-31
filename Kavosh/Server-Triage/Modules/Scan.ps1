@@ -35,7 +35,7 @@ function Get-Targets {
  try{foreach($p in (Get-CimInstance Win32_UserProfile -Filter 'Special=False')){
   foreach($sub in 'Downloads','Desktop','AppData\Local\Temp','AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup'){$list+=($p.LocalPath+'\'+$sub)}
  }}catch{Mark 'Profile targets' PARTIAL 0 $_.Exception.Message}
- if(Test-Path -LiteralPath "$base\QuickPaths.txt"){$list+=@(Get-Content -LiteralPath "$base\QuickPaths.txt" -Encoding UTF8 | Where-Object {$_ -match '^\s*[^#\s]'})}
+ if(!$OfflineOnly -and (Test-Path -LiteralPath "$base\QuickPaths.txt")){$list+=@(Get-Content -LiteralPath "$base\QuickPaths.txt" -Encoding UTF8 | Where-Object {$_ -match '^\s*[^#\s]'})}
  foreach($entry in ($list | Sort-Object -Unique)){
   try{
    $path=$entry.Trim()

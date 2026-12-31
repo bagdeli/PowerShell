@@ -40,7 +40,7 @@ function Copy-ApprovedFile([string]$Path) {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
     [IO.File]::Copy($from,$to)
 }
-foreach($shared in 'README.md','AGENTS.md','LICENSE','.gitignore','.gitattributes','qa/Build-Release.ps1','qa/Test-Accuracy.ps1','qa/Test-Release.ps1','qa/Test-Collector.ps1','qa/Test-Archive.ps1','qa/Test-Trust.ps1','qa/Build-Suite.ps1','qa/Test-Suite.ps1','Suite/Invoke-Kavosh.ps1','Suite/Start Kavosh.cmd','Suite/Suite.ps1','Suite/Tool.json','Suite/README.md','Suite/AGENTS.md','Suite/Update.cmd','Suite/Diagnostics.ps1','Suite/Show Status.cmd','qa/Test-Diagnostics.ps1','qa/Test-Policy.ps1','Suite/Export-TrustKit.ps1','qa/Test-VMware.ps1'){
+foreach($shared in 'README.md','AGENTS.md','LICENSE','.gitignore','.gitattributes','qa/Build-Release.ps1','qa/Test-Accuracy.ps1','qa/Test-Release.ps1','qa/Test-Collector.ps1','qa/Test-Archive.ps1','qa/Test-Trust.ps1','qa/Build-Suite.ps1','qa/Test-Suite.ps1','Suite/Invoke-Kavosh.ps1','Suite/Start Kavosh.cmd','Suite/Suite.ps1','Suite/Tool.json','Suite/README.md','Suite/AGENTS.md','Suite/Update.cmd','Suite/Portable.ps1','Suite/Prepare Offline.cmd','Suite/Start Offline.cmd','qa/Test-Portable.ps1','Suite/Diagnostics.ps1','Suite/Show Status.cmd','qa/Test-Diagnostics.ps1','qa/Test-Policy.ps1','Suite/Export-TrustKit.ps1','qa/Test-VMware.ps1'){
     Copy-ApprovedFile $shared
 }
 if((Get-FileHash "$root\Server-Triage\Update-Kavosh.ps1").Hash -ne (Get-FileHash "$root\Domain-Doctor\Update-Kavosh.ps1").Hash){

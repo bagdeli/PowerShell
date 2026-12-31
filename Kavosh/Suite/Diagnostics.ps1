@@ -1,4 +1,5 @@
 ﻿$script:TraceSteps=@(
+ 'Prepare','Offline','Release','ProcessExplorer','MicrosoftTools','TrustLists','ClamAV','Assemble','VerifyKit'
  'Check.Inventory','Check.Platform','Check.Trust','Check.Tools','CaseManifest','Trust.Download','Trust.Verify','Trust.Reference'
  'Trust.Root','Trust.CA','Trust.Disallowed','AuthRoot','Disallowed','Update.ProcessExplorer','UnknownFailure'
  '01_System/BIOS','01_System/Build','01_System/Clock','01_System/Context','01_System/Disks'
@@ -58,12 +59,12 @@ function Write-RunEvent($State,$Step,$Issue=$null,[long]$Ms=-1,[int]$Code=-999,[
    $kind=$err.GetType().Name
    if($kind -notin 'UnauthorizedAccessException','IOException','InvalidOperationException','RuntimeException','CommandNotFoundException','ItemNotFoundException','ParameterBindingException','CimException','TimeoutException','WebException','HttpRequestException','Win32Exception','COMException','ArgumentException','SecurityException','FileNotFoundException','DirectoryNotFoundException','CryptographicException','PSInvalidOperationException'){$kind='OtherException'}
    $src=[IO.Path]::GetFileName($Issue.InvocationInfo.ScriptName)
-   if($src -notin 'Invoke-Kavosh.ps1','Suite.ps1','Collect.ps1','Core.ps1','Inventory.ps1','Events.ps1','Report.ps1','Maintenance.ps1','Scan.ps1','Trust.ps1','TrustTools.ps1','Invoke-KavoshDomainDoctor.ps1','PolicyResults.ps1','LogArchive.ps1','ImageAudit.ps1','ScannerTools.ps1','Update-Kavosh.ps1','Review-VMware.ps1','VMware.ps1','Prepare-Offline.ps1','Controllers.ps1','HostHealth.ps1','Directory.ps1','PolicyCopies.ps1','Roles.ps1','Archive.ps1','Export-TrustKit.ps1'){$src='Other'}
+   if($src -notin 'Invoke-Kavosh.ps1','Portable.ps1','Suite.ps1','Collect.ps1','Core.ps1','Inventory.ps1','Events.ps1','Report.ps1','Maintenance.ps1','Scan.ps1','Trust.ps1','TrustTools.ps1','Invoke-KavoshDomainDoctor.ps1','PolicyResults.ps1','LogArchive.ps1','ImageAudit.ps1','ScannerTools.ps1','Update-Kavosh.ps1','Review-VMware.ps1','VMware.ps1','Prepare-Offline.ps1','Controllers.ps1','HostHealth.ps1','Directory.ps1','PolicyCopies.ps1','Roles.ps1','Archive.ps1','Export-TrustKit.ps1'){$src='Other'}
    $line+=" | type=$kind category=$($Issue.CategoryInfo.Category) HRESULT=0x$($err.HResult.ToString('X8')) source=$src line=$([int]$Issue.InvocationInfo.ScriptLineNumber)"
    if($err -is [ComponentModel.Win32Exception]){$line+=" win32=$($err.NativeErrorCode)"}
   }
   if($Step -eq 'Run' -and $State -eq 'START'){
-   $line+=" | suite=4.1.1 ps=$($PSVersionTable.PSVersion) os=$([Environment]::OSVersion.Version) bits=$([IntPtr]::Size*8) started=$([Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().Ticks)"
+   $line+=" | suite=4.2.0 ps=$($PSVersionTable.PSVersion) os=$([Environment]::OSVersion.Version) bits=$([IntPtr]::Size*8) started=$([Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().Ticks)"
   }
   if($Step -eq 'Plan' -and $Profile -in 'Quick','Deep' -and $Mode -in 'Evidence','Quick','Deep' -and $Engine -in 'Auto','ClamAV','Both','Defender' -and $ImageScan -in 'Off','SignQuick','SignDeep','Quick','Deep'){
    $line+=" | profile=$Profile days=$([int]$Days) budgetMiB=$([int]$LogBudgetMB) overrides=$([bool]$ChannelHours) mode=$Mode engine=$Engine images=$ImageScan onlineUpdates=$([bool]$OnlineUpdates)"

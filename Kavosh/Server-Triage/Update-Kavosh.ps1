@@ -72,7 +72,7 @@ function Expand-KavoshAsset($Archive,$Parent,$Id,$Asset) {
         }
     }finally{$zip.Dispose()}
     $path=Join-Path $Parent $folder
-    $required=if($Id -eq 'KavoshSuite'){@('Invoke-Kavosh.ps1','Diagnostics.ps1','Show Status.cmd','Start Kavosh.cmd','Modules/Suite.ps1','Modules/Trust.ps1','Collect.ps1','Invoke-KavoshDomainDoctor.ps1','lib/Report.ps1','Modules/Report.ps1','assets/domain-fa.json','assets/Kavosh.svg','assets/report.js','assets/report.css')}
+    $required=if($Id -eq 'KavoshSuite'){@('Invoke-Kavosh.ps1','Modules/Portable.ps1','Prepare Offline.cmd','Start Offline.cmd','Diagnostics.ps1','Show Status.cmd','Start Kavosh.cmd','Modules/Suite.ps1','Modules/Trust.ps1','Collect.ps1','Invoke-KavoshDomainDoctor.ps1','lib/Report.ps1','Modules/Report.ps1','assets/domain-fa.json','assets/Kavosh.svg','assets/report.js','assets/report.css')}
         elseif($Id -eq 'KIRP'){@('Collect.ps1','Verify.ps1','Modules/Scan.ps1','Prepare-Offline.ps1','Run.cmd','assets/Kavosh.svg','assets/report.js','assets/report.css')}
         else{@('Invoke-KavoshGpoDoctor.ps1','Invoke-KavoshDomainDoctor.ps1','lib/Report.ps1','assets/Kavosh.svg','Start Domain Doctor.cmd')}
     foreach($item in @('Tool.json','Package.csv','Test-KavoshArchive.ps1','LogArchive.ps1','ImageAudit.ps1','Prepare-Offline.ps1','assets/fa.json','assets/ReportLanguage.ps1','Test-KavoshReport.ps1','LICENSE','Update-Kavosh.ps1','AGENTS.md','README.md')+$required){
@@ -96,7 +96,7 @@ function Save-KavoshProcessExplorer {
     Write-Host 'Microsoft terms: https://learn.microsoft.com/en-us/sysinternals/license-terms'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $dir=Join-Path $baseDir 'Optional'
-    if($baseDir -notmatch '^[A-Za-z]:\\' -or [IO.DriveInfo]::new($baseDir.Substring(0,1)).DriveType -ne 'Fixed'){throw 'Use a trusted local fixed drive.'}
+    if($baseDir -notmatch '^[A-Za-z]:\\' -or [IO.DriveInfo]::new($baseDir.Substring(0,1)).DriveType -ne 'Fixed'){throw 'This download needs a local fixed drive. Run Prepare Offline.cmd on a connected PC, then copy Ready to the server.'}
     $parent=[IO.Directory]::CreateDirectory($dir)
     for($p=$parent;$p;$p=$p.Parent){
         if($p.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Linked optional directory.'}

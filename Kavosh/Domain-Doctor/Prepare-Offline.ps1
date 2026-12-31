@@ -30,7 +30,7 @@ try{
  $url=$asset[0].browser_download_url
  if($url -notmatch '^https://github.com/Cisco-Talos/clamav/releases/download/clamav-[0-9.]+/clamav-[0-9.]+\.win\.x64\.zip$'){throw 'Unexpected download URL.'}
  Write-Host "Downloading $url"; $zip="$work\release.zip"
- Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip -TimeoutSec 300
+ Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip -TimeoutSec 1200
  if((Get-Item -LiteralPath $zip).Length -ne $asset[0].size -or ('sha256:'+(Get-FileHash -LiteralPath $zip).Hash) -ne $asset[0].digest){throw 'ClamAV release digest mismatch.'}
  Expand-Archive -LiteralPath $zip -DestinationPath "$work\unpacked"
  $exe=@(Get-ChildItem -LiteralPath "$work\unpacked" -Filter clamscan.exe -File -Recurse)

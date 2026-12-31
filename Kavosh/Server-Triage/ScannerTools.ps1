@@ -12,7 +12,7 @@ if($script:TraceFile){Write-RunEvent START ('Tools.'+$Action)}
 $ProgressPreference='SilentlyContinue'
 . "$PSScriptRoot\Modules\Maintenance.ps1"
 $dest=Join-Path $PSScriptRoot 'Optional\Microsoft'
-if($PSScriptRoot -notmatch '^[A-Za-z]:\\' -or [IO.DriveInfo]::new($PSScriptRoot.Substring(0,1)).DriveType -ne 'Fixed'){throw 'Use a trusted local fixed drive.'}
+if($PSScriptRoot -notmatch '^[A-Za-z]:\\' -or [IO.DriveInfo]::new($PSScriptRoot.Substring(0,1)).DriveType -ne 'Fixed'){throw 'This download needs a local fixed drive. Run Prepare Offline.cmd on a connected PC, then copy Ready to the server.'}
 for($p=[IO.Directory]::CreateDirectory($dest);$p;$p=$p.Parent){
  if($p.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Use an unlinked tool directory.'}
 }
@@ -56,7 +56,7 @@ try{
       [IO.Compression.ZipFileExtensions]::ExtractToFile($member,"$work\$part")
      }
     }finally{$archive.Dispose()}
-   }else{Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $target -TimeoutSec 600}
+   }else{Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $target -TimeoutSec 1200}
    $version=Confirm-MicrosoftTool $target
    $hash=(Get-FileHash -LiteralPath $target).Hash
    $record=[pscustomobject]@{Name=$name;Version=$version;Source=$url;SHA256=$hash;DownloadedUtc=[datetime]::UtcNow.ToString('o')}

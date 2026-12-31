@@ -1,8 +1,8 @@
 ﻿#requires -Version 5.1
-# Kavosh Windows Suite 4.1.1
+# Kavosh Windows Suite 4.2.0
 [CmdletBinding()]
 param(
- [ValidateSet('Menu','Check','Host','Combined','Domain','Trust','VMware','Update','Status')][string]$Action='Menu',
+ [ValidateSet('Menu','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline')][string]$Action='Menu',
  [ValidateSet('Quick','Deep')][string]$Profile='Quick',
  [ValidateRange(1,90)][int]$Days,
  [ValidateRange(16,32768)][int]$LogBudgetMB=512,
@@ -10,7 +10,7 @@ param(
  [ValidateSet('Off','Quick','Deep','SignQuick','SignDeep')][string]$ImageScan='Off',
  [ValidateSet('Evidence','Quick','Deep')][string]$Mode='Evidence',
  [ValidateSet('Auto','Defender','ClamAV','Both')][string]$Engine='Auto',
- [switch]$Follow,[ValidatePattern('^\d{8}T\d{9}Z-[a-f0-9]{32}$')][string]$ResumeId,
+ [string]$ApprovalFile,[switch]$Follow,[ValidatePattern('^\d{8}T\d{9}Z-[a-f0-9]{32}$')][string]$ResumeId,
  [switch]$ResumeMenu,[switch]$OnlineUpdates,
  [ValidatePattern('^(KB)?[0-9]{4,10}(,(KB)?[0-9]{4,10})*$')][string]$VerifyKB
 )
@@ -30,43 +30,72 @@ try{
  if($Action -eq 'Status'){Show-RunStatus -Follow:$Follow;exit 0}
  if($Follow){throw 'Use -Follow with -Action Status.'}
 $menu=$Action -eq 'Menu' -or $ResumeMenu
-Write-Host 'Kavosh Windows Suite 4.1.1' -ForegroundColor Cyan
+Write-Host 'Kavosh Windows Suite 4.2.0' -ForegroundColor Cyan
 if($Action -eq 'Menu'){
- Write-Host '1  Local Windows assessment and CA review (client or server)'
- Write-Host '2  Combined Windows + domain and GPO assessment (uses internal network)'
- Write-Host '3  Domain, GPO and membership only (uses internal network)'
- Write-Host '4  Offline CA review only'
- Write-Host '5  ESXi and vCenter review'
- Write-Host '6  Local readiness and package check'
- Write-Host '7  Updates and optional tools'
- Write-Host '8  Show recent support logs and last recorded activity'
- do{$choice=(Read-Host 'Choose 1-8 or Q to exit [6]').Trim()}until($choice -in '','1','2','3','4','5','6','7','8','Q')
- if($choice -eq 'Q'){exit 0}
- if($choice -eq '8'){Show-RunStatus;exit 0}
- if(!$choice){$choice='6'}
- $Action=@('Host','Combined','Domain','Trust','VMware','Check','Update')[[int]$choice-1]
+ while($true){
+  Write-Host ''
+  Write-Host 'Kavosh | Main menu' -ForegroundColor Cyan
+  Write-Host '0  Offline Quick on this computer (requires an approved Ready folder)'
+  Write-Host '1  Local Windows assessment and CA review (client or server)'
+  Write-Host '2  Combined Windows + domain and GPO assessment (uses internal network)'
+  Write-Host '3  Domain, GPO and membership only (uses internal network)'
+  Write-Host '4  Offline CA review only'
+  Write-Host '5  ESXi and vCenter review'
+  Write-Host '6  Local readiness and package check'
+  Write-Host '7  Updates and optional tools'
+  Write-Host '8  Show recent support logs'
+  Write-Host '9  Prepare ALL offline tools on a connected PC'
+  $choice=Read-Host 'Choose 0-9 or Q to exit [6]'
+  if($null -eq $choice -or $choice -eq 'Q'){exit 0}
+  if(!$choice){$choice='6'}
+  if($choice -notmatch '^[0-9]$'){Write-Host 'Invalid choice.';continue}
+  $selected=@('Offline','Host','Combined','Domain','Trust','VMware','Check','Update','Status','Prepare')[[int]$choice]
+  try{
+   & $PSCommandPath -Action $selected -ResumeMenu
+   if($LASTEXITCODE -eq 1){Write-Host 'This operation failed. Select another option or 8 for support logs.' -ForegroundColor Yellow}
+   if($LASTEXITCODE -eq 2){Write-Host 'Coverage incomplete. Check saved reports.' -ForegroundColor Yellow}
+   if($LASTEXITCODE -eq 3){Write-Host 'Review findings and coverage.' -ForegroundColor Yellow}
+  }catch{Write-Host "Operation stopped. $($_.Exception.Message)" -ForegroundColor Yellow}
+ }
 }
 Start-RunTrace -ResumeId $ResumeId
 Enter-RunStep $Action
 . "$base\Modules\Suite.ps1"
+. "$base\Modules\Portable.ps1"
+if($Action -eq 'Prepare'){
+ New-FieldKit $base
+ $script:ExitStatus=0
+ exit 0
+}
+if($Action -notin 'Status','Check','Trust','VMware'){
+ $base=Get-LocalSuite $base
+}
+$offlineQuick=$Action -eq 'Offline'
+if($offlineQuick){
+ if(!(Test-Path -LiteralPath "$base\Field.csv")){throw 'Use Start Offline.cmd in a Ready folder from Prepare Offline.cmd.'}
+ if($OnlineUpdates -or $VerifyKB -or $ChannelHours){throw 'Offline Quick uses only its local 24-hour plan.'}
+ $Profile='Quick';$Days=1;$Mode='Quick';$Engine='ClamAV';$ImageScan='Quick'
+}
 switch($Action){
  'Check'{Test-SuiteFiles $base;$script:ExitStatus=0;exit 0}
- 'Update'{& "$base\Update.cmd" -FromSuite;$script:ExitStatus=$LASTEXITCODE;exit $script:ExitStatus}
+ 'Update'{Show-KavoshUpdates $base;$script:ExitStatus=0;exit $script:ExitStatus}
  'Trust'{& $exe -NoProfile -File "$base\TrustTools.ps1" -Action Review;$script:ExitStatus=$LASTEXITCODE;exit $script:ExitStatus}
  'VMware'{& "$base\Start VMware Review.cmd" -Interactive;$script:ExitStatus=$LASTEXITCODE;exit $script:ExitStatus}
 }
 Enter-RunStep Platform
 $os=Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 15
-Assert-SuitePlatform $os $Action
+Assert-SuitePlatform $os $(if($offlineQuick){'Host'}else{$Action})
 Write-Host "Target $env:COMPUTERNAME | $($os.Caption) | $Action"
 if(![Environment]::Is64BitProcess){throw 'Use Start Kavosh.cmd or a 64-bit console.'}
 $admin=([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if(!$admin -and $Action -ne 'Domain'){
- if(!$menu){Write-RunEvent ERROR NeedsAdmin;throw 'Run in a 64-bit administrator console.'}
- if((Read-Host 'Administrator access is required. Continue with administrator access? [y/N]') -ne 'y'){Write-RunEvent CANCEL Elevation;$script:ExitStatus=0;exit 0}
+ if(!$menu -and !$offlineQuick){Write-RunEvent ERROR NeedsAdmin;throw 'Run in a 64-bit administrator console.'}
+ if(!$offlineQuick -and (Read-Host 'Administrator access is required. Continue with administrator access? [y/N]') -ne 'y'){Write-RunEvent CANCEL Elevation;$script:ExitStatus=0;exit 0}
  Enter-RunStep Elevation
  $resume=if($script:TraceFile){' -ResumeId '+$env:KAVOSH_SUPPORT_RUN}else{''}
- $p=Start-Process -FilePath $exe -ArgumentList ('-NoProfile -File "' + $PSCommandPath + '" -ResumeMenu -Action '+$Action+$resume) -Verb RunAs -Wait -PassThru
+ if($ApprovalFile){throw 'Run elevated when supplying an approval path.'}
+ $entry=Join-Path $base 'Invoke-Kavosh.ps1'
+ $p=Start-Process -FilePath $exe -ArgumentList ('-NoProfile -File "' + $entry + '" -ResumeMenu -Action '+$Action+$resume) -Verb RunAs -Wait -PassThru
  $script:ExitStatus=$p.ExitCode;exit $script:ExitStatus
 }
 Enter-RunStep Options
@@ -74,7 +103,12 @@ if(!$Days){$Days=if($Profile -eq 'Quick'){1}else{7}}
 . "$base\LogArchive.ps1"
 . "$base\ImageAudit.ps1"
 $pin=''
-if($menu){
+if($offlineQuick){
+ Enter-RunStep VerifyKit
+ $pin=Confirm-FieldKit $base $ApprovalFile
+ $Action='Host'
+ Write-Host 'Offline Quick | 24 hours | cached patch data | ClamAV targeted scan and process files. No downloads or installation.'
+}elseif($menu){
  if($Action -eq 'Combined'){Write-Host 'Two independent log archives. The selected ZIP budget applies to each.'}
  if($Action -ne 'Domain'){$OnlineUpdates=(Read-Host 'Query Windows Update or WSUS? [y/N, default local cache]') -eq 'y'}
  $plan=Read-CollectionPlan 7 $LogBudgetMB 90 -ServerTool:($Action -ne 'Domain') -KitRoot $base
@@ -95,6 +129,7 @@ if($pin){$images+=@('-OfflineHash',$pin)}
 $hostCode=$null;$domainCode=$null
 if($Action -ne 'Domain'){
  $opts=$shared+$images+@('-Days',$Days,'-SuiteCase',(Split-Path $case -Leaf),'-Mode',$Mode,'-Engine',$Engine)
+ if($offlineQuick){$opts+='-OfflineOnly'}
  if($OnlineUpdates){$opts+='-OnlineUpdates'}
  if($VerifyKB){$opts+=@('-VerifyKB',$VerifyKB)}
  Enter-RunStep HostEngine
