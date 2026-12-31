@@ -10,6 +10,7 @@ function Get-KavoshRoutes([ValidateSet('Home','Updates','Migration')]$Page){
    'FORENSICS|0|Offline|Quick scan of last 24 hours (requires Ready kit)|Offline'
    'FORENSICS|F|Forensic|Forensics - choose days, logs and scanner depth|Offline'
    'SERVICE MIGRATION|M|Migration|Migrate DHCP - check, back up, restore and verify|Local'
+   'REPORTS|R|Reports|Find and open recent reports by date and type|Read'
    'TOOLS AND SUPPORT|6|Check|Check platform and package|Read'
    'TOOLS AND SUPPORT|7|Update|Updates, catalogs and optional tools|Menu'
    'TOOLS AND SUPPORT|9|Prepare|Prepare portable app, AV engines and trust lists|Online'
@@ -50,6 +51,11 @@ function Read-KavoshPage($Page,$Root){
  while($true){
   Write-Host "`nKavosh | $title" -ForegroundColor Cyan
   if($Page -eq 'Home'){
+   Write-Host "Reports: $Root\Report  |  R opens report history" -ForegroundColor Cyan
+   try{
+    $recent=Get-ReportHistory $Root|Select-Object -First 1
+    if($recent){Write-Host "Latest accessible report: $($recent.Path)" -ForegroundColor Green}
+   }catch{Write-Host 'Report history is unavailable. Check access to Report.'}
    $kit=if((Test-Path -LiteralPath "$Root\Ready\Field.csv") -or (Test-Path -LiteralPath "$Root\Field.csv")){'present'}else{'absent'}
    $cat=if(Test-Path -LiteralPath "$Root\Catalog\wsusscn2.cab"){'present'}else{'absent'}
    Write-Host "$env:COMPUTERNAME | Kit $kit | Catalog $cat | Files checked at use"

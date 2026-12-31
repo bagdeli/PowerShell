@@ -14,7 +14,7 @@ $parent="$base\Optional\Trust"
 . "$base\Modules\Trust.ps1"
 if($Action -eq 'Prepare'){New-TrustBundle $parent;return}
 if(!$OutputFolder){$OutputFolder=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Kavosh\TrustReports'}
-$dest=Join-Path $OutputFolder ([datetime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')+'-'+[guid]::NewGuid().ToString('N').Substring(0,6))
+$dest=if($OutputFolder -match '\\Report\\Certificates\\\d{8}-\d{6}-[a-f0-9]{10}$' -and [io.directory]::Exists($OutputFolder) -and !@(Get-ChildItem -LiteralPath $OutputFolder -Force).Count){$OutputFolder}else{Join-Path $OutputFolder ([datetime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')+'-'+[guid]::NewGuid().ToString('N').Substring(0,6))}
 [void][io.directory]::CreateDirectory($dest)
 $r=Get-TrustReview $parent $dest
 if($script:TraceFile){

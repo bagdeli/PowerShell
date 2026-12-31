@@ -1,8 +1,8 @@
 ﻿#requires -Version 5.1
-# Kavosh Windows Suite 4.5.0
+# Kavosh Windows Suite 4.5.1
 [CmdletBinding()]
 param(
- [ValidateSet('Menu','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration')][string]$Action='Menu',
+ [ValidateSet('Menu','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration','Reports')][string]$Action='Menu',
  [ValidateSet('Quick','Deep')][string]$Profile='Quick',
  [ValidateRange(1,365)][int]$Days,
  [ValidateRange(16,32768)][int]$LogBudgetMB=512,
@@ -16,6 +16,12 @@ param(
 )
 $ErrorActionPreference='Stop'
 $base=$PSScriptRoot
+$reportGroup=@{Host='Windows';Combined='Combined';Domain='Domain';Offline='Offline';Forensic='Forensics'}[$Action]
+$reportPath=$null
+$stagedCase=$null
+$delegated=$false
+. "$base\Migration\DHCP\ReportFolder.ps1"
+if($Action -eq 'Reports'){Show-ReportHistory $base;exit 0}
 $exe=(Get-Process -Id $PID).Path
 . "$base\Diagnostics.ps1"
 $priorRun=$env:KAVOSH_SUPPORT_RUN
@@ -30,7 +36,7 @@ try{
  if($Action -eq 'Status'){Show-RunStatus -Follow:$Follow;exit 0}
  if($Follow){throw 'Use -Follow with -Action Status.'}
 $menu=$Action -eq 'Menu' -or $ResumeMenu
-Write-Host 'Kavosh Windows Suite 4.5.0' -ForegroundColor Cyan
+Write-Host 'Kavosh Windows Suite 4.5.1' -ForegroundColor Cyan
 . "$base\Modules\Menu.ps1"
 if($Action -eq 'Migration'){Show-ServiceMigration $base;exit 0}
 if($Action -eq 'Menu'){
@@ -91,9 +97,16 @@ if($offlineQuick){
  $Profile='Quick';$Days=1;$Mode='Quick';$Engine='ClamAV';$ImageScan='Quick'
 }
 switch($Action){
- 'Check'{Test-SuiteFiles $base;$script:ExitStatus=0;exit 0}
+ 'Check'{Save-CheckReport $PSScriptRoot Readiness {Test-SuiteFiles $base};$script:ExitStatus=0;exit 0}
  'Update'{Show-KavoshUpdates $base $PSScriptRoot;$script:ExitStatus=0;exit $script:ExitStatus}
- 'Trust'{& $exe -NoProfile -File "$base\TrustTools.ps1" -Action Review;$script:ExitStatus=$LASTEXITCODE;exit $script:ExitStatus}
+ 'Trust'{
+  $reportPath=New-ReportFolder $PSScriptRoot Certificates
+  & $exe -NoProfile -File "$base\TrustTools.ps1" -Action Review -OutputFolder $reportPath
+  $trustCode=$LASTEXITCODE
+  $single=@(Get-ChildItem -LiteralPath $reportPath -Directory)
+  if($single.Count -eq 1 -and ![io.file]::Exists("$reportPath\Trust.fa.html")){$reportPath=$single[0].FullName}
+
+  $script:ExitStatus=$trustCode;exit $script:ExitStatus}
  'VMware'{& "$base\Start VMware Review.cmd" -Interactive;$script:ExitStatus=$LASTEXITCODE;exit $script:ExitStatus}
 }
 Enter-RunStep Platform
@@ -110,6 +123,12 @@ if(!$admin -and $Action -ne 'Domain'){
  if($ApprovalFile){throw 'Run elevated when supplying an approval path.'}
  $entry=Join-Path $PSScriptRoot 'Invoke-Kavosh.ps1'
  $p=Start-Process -FilePath $exe -ArgumentList ('-NoProfile -File "' + $entry + '" -ResumeMenu -Action '+$Action+$resume) -Verb RunAs -Wait -PassThru
+ $delegated=$true
+ if($resume){
+  $returned="$PSScriptRoot\Report\$reportGroup\$($env:KAVOSH_SUPPORT_RUN.Split('-')[-1])"
+  if([io.directory]::Exists($returned)){Show-ReportFolder $returned -NoOpen -Incomplete:($p.ExitCode -in 1,2)}
+  else{Write-Host "Check the elevated session for completion. Report location if saved: $returned"}
+ }
  $script:ExitStatus=$p.ExitCode;exit $script:ExitStatus
 }
 Enter-RunStep Options
@@ -135,7 +154,7 @@ if($forensic){
  if($hasKit){
   Enter-RunStep VerifyKit
   $pin=Confirm-FieldKit $base $ApprovalFile
-  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.5.0 release.'}
+  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.5.1 release.'}
  }else{Read-TransferIndex $base Package.csv}
  $Engine='ClamAV'
  $ImageScan=if($Mode -eq 'Evidence'){'Off'}else{$Mode}
@@ -159,7 +178,14 @@ if($Action -eq 'Domain' -and ($Mode -ne 'Evidence' -or $OnlineUpdates -or $Verif
 [void](Get-LogSelections $ChannelHours ([datetime]::UtcNow))
 Write-RunEvent INFO Plan
 Enter-RunStep CaseFolder
-$case=New-SuiteCase $base $admin
+$caseId=if($ResumeId){$ResumeId.Split('-')[-1]}else{[datetime]::UtcNow.ToString('yyyyMMddHHmmss')+[guid]::NewGuid().ToString('N').Substring(0,18)}
+$legacy=$Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.5.1'
+$reportPath=New-ReportFolder $PSScriptRoot $reportGroup $caseId -Reserve:$legacy
+$case=$reportPath
+if($legacy){
+ $stagedCase=New-SuiteCase $base $admin $caseId
+ $case=$stagedCase
+}
 Write-Host "Case directory $case"
 $shared=@('-Profile',$Profile,'-LogBudgetMB',$LogBudgetMB)
 if($ChannelHours){$shared+=@('-ChannelHours',$ChannelHours)}
@@ -168,6 +194,10 @@ if($pin){$images+=@('-OfflineHash',$pin)}
 $hostCode=$null;$domainCode=$null
 if($Action -ne 'Domain'){
  $opts=$shared+$images+@('-Days',$Days,'-SuiteCase',(Split-Path $case -Leaf),'-Mode',$Mode,'-Engine',$Engine)
+ if(!$legacy){
+  $opts+=@('-SuiteReportGroup',$reportGroup)
+  if($base -ne $PSScriptRoot){$opts+='-SuiteFromReady'}
+ }
  if($offlineQuick -or $forensic){$opts+='-OfflineOnly'}
  if($UseCatalog){$opts+=@('-OfflineCatalog',$cab)}
  if($OnlineUpdates){$opts+='-OnlineUpdates'}
@@ -191,7 +221,7 @@ if($Action -ne 'Host'){
 Enter-RunStep CaseReport
 if($forensic){$linksAfter=Get-LocalLinkCount}
 $result=Publish-SuiteCase $base $case $Action $Profile $Days $LogBudgetMB $hostCode $domainCode -Forensic:$forensic -Before $linksBefore -After $linksAfter
-Write-Host "Open $case\Overview.html or Overview.fa.html"
+Write-Host "Overview.html and Overview.fa.html generated."
 Write-Host "Save this case manifest SHA-256 separately $($result.Hash)"
 $script:ExitStatus=$result.Code
 exit $script:ExitStatus
@@ -213,5 +243,11 @@ exit $script:ExitStatus
    Write-Host "Saved log: $dir\$name"
   }catch{Write-Warning "Cannot copy log to this folder. Original log: $script:TraceFile"}
  }
+ if($stagedCase){
+  try{[io.directory]::Move($stagedCase,$reportPath)}
+  catch{Write-Warning 'Could not move the legacy case. Its original location is shown below.';$reportPath=$stagedCase}
+ }
+ if($reportPath){Show-ReportFolder $reportPath -Incomplete:($script:ExitStatus -in 1,2)}
+ elseif($reportGroup -and !$delegated){Write-Host 'No report was created for this run.'}
  $env:KAVOSH_SUPPORT_RUN=$priorRun
 }

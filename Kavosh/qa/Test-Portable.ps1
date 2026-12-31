@@ -1,12 +1,12 @@
 #requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-4.5.0"
+$root="$Build\KavoshSuite-4.5.1"
 . "$root\Modules\Portable.ps1"
 $exe=(Get-Process -Id $PID).Path
 $count=0
 function Confirm-Portable($value,$label){if(!$value){throw "Portable test failed $label"};$script:count++}
-foreach($bad in '../file','bin/../x','x/CON.exe','x:ads','\\server\item','Results/record.txt','reports/private.html','a/./b','a//b'){
+foreach($bad in '../file','bin/../x','x/CON.exe','x:ads','\\server\item','Results/record.txt','reports/private.html','Report/Certificates/trust.html','Backups/private.xml','a/./b','a//b'){
  $caught=$false
  try{Test-FieldPath $bad}catch{$caught=$true}
  Confirm-Portable $caught 'path constraints'

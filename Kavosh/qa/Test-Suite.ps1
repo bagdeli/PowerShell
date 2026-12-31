@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-4.5.0"
+$root="$Build\KavoshSuite-4.5.1"
 . "$root\Modules\Suite.ps1"
 $exe=(Get-Process -Id $PID).Path
 $count=0
@@ -187,5 +187,30 @@ Confirm-Suite ($LASTEXITCODE -eq 1) 'changed file'
 Confirm-Suite ((Read-SuiteComponent "$work\missing" Host 1).State -eq 'Incomplete') 'missing data'
 & $exe -NoProfile -File "$root\Invoke-Kavosh.ps1" -Action Check | Out-Host
 Confirm-Suite ($LASTEXITCODE -eq 0) 'local readiness'
+. "$root\Migration\DHCP\ReportFolder.ps1"
+$ready=@(Get-ReportHistory $root|Where-Object Group -eq 'Readiness')
+Confirm-Suite ($ready.Count -ge 1 -and (Test-Path -LiteralPath "$($ready[0].Path)\Readiness.fa.html")) 'readiness history'
+$library=Join-Path $env:TEMP ('Report QA '+[guid]::NewGuid().ToString('N'))
+[void][io.directory]::CreateDirectory($library)
+$script:opened=@()
+function Open-ReportDirectory($Path){$script:opened+=$Path}
+foreach($type in 'Offline','Forensics','Windows','Combined','Domain','VMware','Certificates','DHCP','VMwareTools','Tools','Updates'){
+ $path=New-ReportFolder $library $type
+ Confirm-Suite ($path.StartsWith("$library\Report\$type\")) "report grouping $type"
+ Show-ReportFolder $path
+ Confirm-Suite ($path -notin $script:opened) 'empty folder suppressed'
+ [io.file]::WriteAllText("$path\Report.fa.html",'test')
+ Show-ReportFolder $path -Incomplete
+ Confirm-Suite ($script:opened[-1] -eq $path) 'open current result'
+}
+Save-CheckReport $library Tools {'<test>'}
+Confirm-Suite ([io.file]::ReadAllText("$($script:opened[-1])\Tools.fa.html").Contains('&lt;test&gt;')) 'escaped findings'
+Confirm-Suite (@(Get-ReportHistory $library).Count -eq 12) 'separate results'
+$bad=$false
+try{New-ReportFolder $library Tools '..\fake'}catch{$bad=$true}
+Confirm-Suite $bad 'invalid id'
+function Open-ReportDirectory($Path){throw 'No desktop'}
+$msg=(Show-ReportFolder $path 6>&1|ForEach-Object {[string]$_}) -join [Environment]::NewLine
+Confirm-Suite ($msg.Contains($path)) 'desktop failure retains path'
 "PASS $count suite checks on $($PSVersionTable.PSVersion)"
 exit 0

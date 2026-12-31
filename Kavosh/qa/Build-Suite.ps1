@@ -18,7 +18,7 @@ foreach($file in 'Start Kavosh.cmd','Menu.ps1','Portable.ps1','Prepare Offline.c
  $name=if($file -in 'Suite.ps1','Menu.ps1','Portable.ps1'){"Modules/$file"}else{$file}
  Copy-SuiteFile "$src\Suite\$file" "$folder\$name"
 }
-foreach($file in 'Invoke-DhcpMigration.ps1','State.ps1','Transfer.ps1','Start DHCP.cmd','README.md','AGENTS.md','Tool.json','LICENSE','Kavosh.svg'){
+foreach($file in 'Invoke-DhcpMigration.ps1','ReportFolder.ps1','State.ps1','Transfer.ps1','Start DHCP.cmd','README.md','AGENTS.md','Tool.json','LICENSE','Kavosh.svg'){
  Copy-SuiteFile "$src\Suite\Migration\DHCP\$file" "$folder\Migration\DHCP\$file"
 }
 foreach($part in 'Server-Triage','Domain-Doctor'){

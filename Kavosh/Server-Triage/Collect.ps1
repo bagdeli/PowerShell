@@ -5,7 +5,7 @@ param([Alias('Profile')][ValidateSet('Quick','Deep')][string]$CollectionProfile=
     [ValidateRange(16,32768)][int]$LogBudgetMB=512,
     [ValidatePattern('^[^"\r\n]*$')][string]$ChannelHours='',
     [ValidateSet('Off','Quick','Deep','SignQuick','SignDeep')][string]$ImageScan='Off',
-    [ValidatePattern('^[0-9a-f]{32}$')][string]$SuiteCase,[switch]$Interactive,[switch]$CheckPlatform,[switch]$OfflineOnly,[switch]$OnlineUpdates,[string]$OfflineCatalog,
+    [ValidatePattern('^[0-9a-f]{32}$')][string]$SuiteCase,[ValidateSet('Windows','Combined','Offline','Forensics')][string]$SuiteReportGroup,[switch]$SuiteFromReady,[switch]$Interactive,[switch]$CheckPlatform,[switch]$OfflineOnly,[switch]$OnlineUpdates,[string]$OfflineCatalog,
     [ValidatePattern('^(KB)?[0-9]{4,10}(,(KB)?[0-9]{4,10})*$')][string]$VerifyKB,
     [ValidateRange(1,3650)][int]$Days=30,[ValidateSet('Evidence','Quick','Deep')][string]$Mode='Evidence',[ValidateSet('Auto','Defender','ClamAV','Both')][string]$Engine='Auto',[ValidatePattern('^[0-9a-fA-F]{64}$')][string]$OfflineHash,[switch]$Elevated)
 $ErrorActionPreference='Stop'
@@ -118,6 +118,17 @@ try {
  $caseId=$machine+'_'+$started.ToString('yyyyMMddTHHmmssZ')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,10)
  $parent=Join-Path $base 'Results'
  if($SuiteCase){
+  if($SuiteReportGroup){
+   $top=$base
+   if($SuiteFromReady){
+    if((Split-Path $base -Leaf) -ne 'Ready'){throw 'Invalid kit root.'}
+    $top=Split-Path $base -Parent
+   }
+   $parent="$top\Report\$SuiteReportGroup"
+   for($d=Get-Item -LiteralPath $parent -Force -ErrorAction Stop;$d;$d=$d.Parent){
+    if($d.Attributes -band [io.fileattributes]::ReparsePoint){throw 'Linked report location.'}
+   }
+  }
   $parent=Join-Path $parent $SuiteCase
   if(!(Test-Path -LiteralPath $parent -PathType Container)){throw 'Suite case not initialized.'}
   $caseId='Host'

@@ -12,7 +12,7 @@ function Test-LocalVolume([string]$Path){
 function Test-FieldPath([string]$Relative){
  if($Relative.Length -gt 200 -or $Relative -notmatch '^[a-z0-9_][a-z0-9_ ./+-]*$' -or
     $Relative -match '(/\.|[. ]/|//|[. /]$|(^|/)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|/|$))' -or
-    $Relative -match '^(Results|reports|Backup|Approval)/'){throw 'Invalid portable inventory path.'}
+    $Relative -match '^(Results|reports?|Backups?|Approval)/'){throw 'Invalid portable inventory path.'}
 }
 function Read-TransferIndex($Source,$Index,[string]$Destination){
  $ErrorActionPreference='Stop'
@@ -166,7 +166,7 @@ function Publish-PortableFolder($Root,$Job,[switch]$Fresh){
  $backup=$null
  if(Test-Path -LiteralPath $target){
   Assert-PortableRoot $target
-  if(!(Test-Path -LiteralPath "$target\Field.csv") -or (Test-Path -LiteralPath "$target\Results")){throw 'Ready contains other data. Keep evidence private. Extract a clean suite folder.'}
+  if(!(Test-Path -LiteralPath "$target\Field.csv") -or (Test-Path -LiteralPath "$target\Results") -or (Test-Path -LiteralPath "$target\Report") -or (Test-Path -LiteralPath "$target\Migration\DHCP\Backups")){throw 'Ready contains other data. Keep evidence private. Extract a clean suite folder.'}
   $parent=Split-Path $Root -Parent
   if(!$parent){throw 'Use an application subfolder, not the drive root.'}
   $backup="$parent\Kavosh-Previous-$([guid]::NewGuid().ToString('N'))"
@@ -254,8 +254,8 @@ function New-FieldKit($Source){
  $ErrorActionPreference='Stop'
  Assert-PortableRoot $Source
  if(Test-Path -LiteralPath "$Source\Field.csv"){throw 'Prepare from the top-level application folder.'}
- if((Test-Path -LiteralPath "$Source\Migration\DHCP\Backups") -or (Test-Path -LiteralPath "$Source\Migration\DHCP\Reports")){
-  Write-Warning 'Private DHCP data may be present. Transfer only a clean kit without private reports or backups.'
+ if((Test-Path -LiteralPath "$Source\Report") -or (Test-Path -LiteralPath "$Source\Migration\DHCP\Backups") -or (Test-Path -LiteralPath "$Source\Migration\DHCP\Reports")){
+  Write-Warning 'Private reports or DHCP data may be present. Transfer only a clean kit without private reports or backups.'
  }
  if((Test-Path -LiteralPath "$Source\Results") -or (Test-Path -LiteralPath "$Source\Ready\Results")){throw 'This copy contains case evidence. Prepare from a clean application folder.'}
  . "$Source\ImageAudit.ps1"
@@ -519,7 +519,7 @@ function Show-KavoshUpdates($Base,$Root=$Base){
      . "$Root\LogArchive.ps1"
      $prepared=Get-LocalSuite "$Root\Ready"
      [void](Confirm-FieldKit $prepared '')
-     if($answer -eq '5'){& "$prepared\Update-Kavosh.ps1" -Action ShowPrerequisites | Out-Host}
+     if($answer -eq '5'){Save-CheckReport $Root Tools {& "$prepared\Update-Kavosh.ps1" -Action ShowPrerequisites | Out-String -Width 200}}
      if($answer -eq '6'){& "$prepared\Update-Kavosh.ps1" -Action OpenProcessExplorer}
      if($answer -eq '8'){& "$prepared\ScannerTools.ps1" -Action SafetyScanner}
      if($answer -eq 'Z'){& "$prepared\Export-TrustKit.ps1"}
@@ -530,14 +530,18 @@ function Show-KavoshUpdates($Base,$Root=$Base){
     'A' {New-FieldKit $Root}
     'I' {Import-LocalKit $Root}
     '1' {
-     $info=& "$Base\Update-Kavosh.ps1" -Action Check
-     $info|Format-List|Out-Host
+     $status=@{}
+     Save-CheckReport $Root Updates {
+      $status.Info=& "$Base\Update-Kavosh.ps1" -Action Check
+      $status.Info|Format-List|Out-String -Width 200
+     }
+     $info=$status.Info
      if($info.UpdateAvailable -and (Read-Host 'Refresh the complete kit in this folder? [Y/N]') -eq 'Y'){New-FieldKit $Root}
     }
     '2' {& "$Base\Update-Kavosh.ps1" -Action ClamAV}
     '3' {& "$Base\Update-Kavosh.ps1" -Action ProcessExplorer | Out-Host}
     '4' {& "$Base\Update-Kavosh.ps1" -Action Defender | Out-Host}
-    '5' {& "$Base\Update-Kavosh.ps1" -Action ShowPrerequisites | Out-Host}
+    '5' {Save-CheckReport $Root Tools {& "$Base\Update-Kavosh.ps1" -Action ShowPrerequisites | Out-String -Width 200}}
     '6' {& "$Base\Update-Kavosh.ps1" -Action OpenProcessExplorer}
     '7' {& "$Base\ScannerTools.ps1" -Action Prepare}
     '8' {& "$Base\ScannerTools.ps1" -Action SafetyScanner}

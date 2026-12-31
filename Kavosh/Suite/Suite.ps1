@@ -60,6 +60,7 @@ function Test-SuiteFiles($Base){
  foreach($name in 'Invoke-Kavosh.ps1','Collect.ps1','Invoke-KavoshDomainDoctor.ps1','Modules/Suite.ps1','Modules/Portable.ps1','Modules/Menu.ps1','Migration/DHCP/Invoke-DhcpMigration.ps1','Prepare Offline.cmd','Start Offline.cmd','Update-Kavosh.ps1','TrustTools.ps1'){
   if(!$seen[$name]){throw "Missing inventory entry $name"}
  }
+ if([version]([io.file]::ReadAllText("$Base\Tool.json")|ConvertFrom-Json).Version -ge [version]'4.5.1' -and !$seen['Migration/DHCP/ReportFolder.ps1']){throw 'Missing report library.'}
  Write-Host "Matched $($rows.Count) packaged files. Keep the release digest independently."
  if($script:TraceFile){Write-RunEvent START Check.Platform}
  $os=Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 15
@@ -70,14 +71,14 @@ function Test-SuiteFiles($Base){
  $folder=Get-TrustFolder "$Base\Optional\Trust"
  if($folder){$ctl=Read-TrustBundle $folder;Write-Host "CA snapshot verified, prepared $($ctl.PreparedUtc)"}else{Write-Host 'No CA snapshot. Use Update.cmd C on a connected PC.'}
  if($script:TraceFile){Write-RunEvent START Check.Tools}
- & "$Base\Update-Kavosh.ps1" -Action Prerequisites | Format-Table | Out-Host
+ & "$Base\Update-Kavosh.ps1" -Action Prerequisites | Format-Table | Out-String -Width 200
 }
-function New-SuiteCase($Base,$Admin){
+function New-SuiteCase($Base,$Admin,$Id=[guid]::NewGuid().ToString('N')){
  $parent=if($Admin){"$Base\Results"}else{"$env:LOCALAPPDATA\Kavosh\Cases"}
  if($parent -notmatch '^[A-Za-z]:\\' -or [IO.DriveInfo]::new($parent.Substring(0,1)).DriveType -ne 'Fixed'){throw 'Use a private local fixed drive.'}
  $dir=[IO.Directory]::CreateDirectory($parent)
  for($p=$dir;$p;$p=$p.Parent){if($p.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Linked case paths are not supported.'}}
- $path=(New-Item -ItemType Directory -Path (Join-Path $parent ([guid]::NewGuid().ToString('N')))).FullName
+ $path=(New-Item -ItemType Directory -Path (Join-Path $parent $Id)).FullName
  $sid=if($Admin){'S-1-5-32-544'}else{[Security.Principal.WindowsIdentity]::GetCurrent().User.Value}
  & "$env:SystemRoot\System32\icacls.exe" $path /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' ("*"+$sid+':(OI)(CI)F')|Out-Null
  if($LASTEXITCODE){throw 'Could not restrict case permissions. Use local NTFS.'}
@@ -121,7 +122,7 @@ function Publish-SuiteCase($Base,$Folder,$Action,$Profile,$Days,$Budget,$HostCod
  $sec=$h.Archive.Entries|Where-Object Channel -eq Security|Select-Object -First 1
  $code=if(!@($parts|Where-Object Path).Count){1}elseif($parts.State -contains 'Review'){3}elseif($parts.Limited -contains $true){2}else{0}
  $m=[ordered]@{
-  SupportLog=([IO.Path]::GetFileName([string]$script:TraceFile));Product='KavoshSuite';Version='4.5.0';Case=(Split-Path $Folder -Leaf);Computer=$env:COMPUTERNAME
+  SupportLog=([IO.Path]::GetFileName([string]$script:TraceFile));Product='KavoshSuite';Version='4.5.1';Case=(Split-Path $Folder -Leaf);Computer=$env:COMPUTERNAME
   CompletedUtc=[datetime]::UtcNow.ToString('o');Action=$Action;Profile=$Profile;RequestedDays=$Days;BudgetMiBPerArchive=$Budget
   ActiveInterfaces=if($Forensic){[ordered]@{Before=$Before;After=$After}}else{$null}
   OfflineForensics=[bool]$Forensic
@@ -236,7 +237,7 @@ function Publish-SuiteCase($Base,$Folder,$Action,$Profile,$Days,$Budget,$HostCod
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'">
 <title>$title | Kavosh</title><style>
 body{background:#eff4f7;color:#19354a;font:16px/1.65 Tahoma,Arial;margin:auto;max-width:1080px;padding:4vw}header{background:#102e48;color:white;padding:2rem;border-radius:20px}img{background:white;border-radius:12px;padding:8px;vertical-align:middle;margin-inline-end:12px}section{margin:18px 0;padding:24px;background:white;border-radius:18px;border:1px solid #d5e0e7}h2{display:inline;margin-inline-end:18px}strong{color:#056052}.Incomplete,.Review{color:#a73521}.Partial{color:#8f5100}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}dl div{padding:14px;background:#f3f7fa;border-radius:12px}dt{font-size:14px}dd{font-size:21px;margin:0;font-weight:bold}a{display:inline-block;background:#08675f;color:white;padding:8px 18px;border-radius:8px;text-decoration:none}.trace{font-family:monospace}p,dd{overflow-wrap:anywhere}
-</style></head><body><header><img width="58" alt="Kavosh" src="data:image/svg+xml;base64,$logo"> Kavosh Windows Suite 4.5.0<h1>$title</h1>
+</style></head><body><header><img width="58" alt="Kavosh" src="data:image/svg+xml;base64,$logo"> Kavosh Windows Suite 4.5.1<h1>$title</h1>
 <p dir="ltr">$(esc $m.Computer) · $Profile · $Days $(tr 'days' 'روز') · $(esc $m.CompletedUtc)</p></header>
 $($body -join [Environment]::NewLine)<footer>$note</footer></body></html>
 "@

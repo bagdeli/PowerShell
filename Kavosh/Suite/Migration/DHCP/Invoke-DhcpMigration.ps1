@@ -3,6 +3,10 @@
 param([ValidateSet('Menu','Check','Backup')][string]$Action='Menu')
 $ErrorActionPreference='Stop'
 $script:DataRoot=$PSScriptRoot
+. "$PSScriptRoot\ReportFolder.ps1"
+$script:Library=$PSScriptRoot
+$top=[io.path]::GetDirectoryName([io.path]::GetDirectoryName($PSScriptRoot))
+if((Split-Path $PSScriptRoot -Leaf) -eq 'DHCP' -and (Split-Path (Split-Path $PSScriptRoot -Parent) -Leaf) -eq 'Migration' -and (Test-Path -LiteralPath "$top\Invoke-Kavosh.ps1")){$script:Library=$top}
 . "$PSScriptRoot\State.ps1"
 . "$PSScriptRoot\Transfer.ps1"
 function Write-Operation($Message){
@@ -136,22 +140,24 @@ function Show-DhcpMenu {
  Read-Host 'Choose 1-7, F, ? or B'
 }
 function Invoke-DhcpStep($Key){
+ $folder=New-ReportFolder $script:Library DHCP
+ $script:ActiveReport=$folder
  $state=Get-LocalDhcp
+ Write-Data "$folder\Health.json" $state
+ Save-View $folder Health $state
  Write-Operation "$($state.Computer) | $($state.OS) | DHCP $($state.Service) | AD $($state.Authorization) | $($state.Scopes.Count) scopes"
  foreach($m in $state.Conflicts){Write-Host "BLOCK: $m" -ForegroundColor Yellow}
  foreach($m in $state.Review){Write-Host "CHECK: $m"}
  if(!$state.Administrator -or ![Environment]::Is64BitProcess){
-  if($Key -eq '1'){Write-Host 'Console only. Run as administrator in 64-bit PowerShell for private files.';return}
+  if($Key -eq '1'){Write-Host 'Limited health report. Run elevated for full inventory.';return}
   throw '64-bit PowerShell and administrator rights required.'
  }
  $script:OwnerAdmin=$true
  $stamp=[datetime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')+'-'+[guid]::NewGuid().ToString('N').Substring(0,8)
  $script:Trace="$(New-PrivateFolder $script:DataRoot Logs)\$stamp.log"
- $folder=New-PrivateFolder (New-PrivateFolder $script:DataRoot Reports) $stamp
+
  Write-Operation "Action $Key on $($state.Computer). Log: $script:Trace"
  foreach($item in @($state.Conflicts)+@($state.Review)){[io.file]::AppendAllText($script:Trace,"Health: $item"+[Environment]::NewLine)}
- Write-Data "$folder\Health.json" $state
- Save-View $folder Health $state
  if($Key -eq '1'){return}
  if(!$state.Server){throw 'Use Windows Server 2012 or later.'}
  if($Key -eq '3'){
@@ -206,6 +212,8 @@ function Invoke-DhcpStep($Key){
 if($MyInvocation.InvocationName -eq '.'){return}
 while($true){
  $script:Trace=$null
+ $script:ActiveReport=$null
+ $script:Failed=$false
  $key=switch($Action){Check{'1'} Backup{'2'} Menu{Show-DhcpMenu}}
  if(!$key -or $key -in 'Q','B'){break}
  if($key -eq '?'){
@@ -217,16 +225,18 @@ while($true){
  4. Preview with 4. Import with 5 on an isolated empty destination. Recheck with 6.
  5. Confirm AD authorization, DNS credentials, bindings, options, VLANs and relays.
     Test a reservation, renewal and a new lease. Never run two independent pools.
- 6. If import fails, keep traffic blocked. Review Logs and Reports before using 7.
+ 6. If import fails, keep traffic blocked. Review Logs and Report\DHCP before using 7.
 '@
   continue
  }
  if($key -notmatch '^[1-7F]$'){Write-Host 'Invalid choice. Use ? for help.';continue}
  try{Invoke-DhcpStep $key;Write-Operation 'Operation ended.'}
  catch{
+  $script:Failed=$true
   $message="Failed: $($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber)). Check health and access. Keep affected clients isolated after any restore attempt."
   try{Write-Operation $message}catch{Write-Host $message}
   if($Action -ne 'Menu'){exit 1}
  }
+ finally{if($script:ActiveReport){Show-ReportFolder $script:ActiveReport -Incomplete:$script:Failed}}
  if($Action -ne 'Menu'){break}
 }
