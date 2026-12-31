@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-4.8.0"
+$root="$Build\KavoshSuite-4.9.0"
 . "$root\Modules\Suite.ps1"
 $exe=(Get-Process -Id $PID).Path
 $count=0
@@ -74,12 +74,18 @@ $forDir="$work\F"
 [void][io.directory]::CreateDirectory($forDir)
 Copy-Item -LiteralPath "$work\Host" -Destination "$forDir\Host" -Recurse
 $h.SuiteCase='F'
+[void][io.directory]::CreateDirectory("$forDir\Host\09_Scan")
+[void][io.directory]::CreateDirectory("$forDir\Host\08_Timeline")
+@('C:\example\<script>.exe: Simulated.Signal FOUND','Scanned files: 321','Infected files: 1')|Set-Content "$forDir\Host\09_Scan\0001-ClamAV.out.log" -Encoding UTF8
+$h.ScannerRuns=@(@{Engine='ClamAV';Log='0001-ClamAV.out.log';State='PARTIAL'})
+@('"EventID","RecordID","Target","UTC","LogonType"','"4625","119","test-login","2026-01-30","3"')|Set-Content "$forDir\Host\08_Timeline\Security.csv" -Encoding UTF8
 $h|ConvertTo-Json -Depth 8|Set-Content "$forDir\Host\Summary.json" -Encoding UTF8
 $r=Publish-SuiteCase $root $forDir Host Deep 30 4096 0 $null -Forensic
 $fc=Get-Content "$forDir\Case.json" -Raw|ConvertFrom-Json
 Confirm-Suite ($fc.OfflineForensics -and $fc.EventWindow.LaterStart -eq 1 -and $fc.EventWindow.Shortened -eq 1 -and $fc.HostMetrics.Pending -eq 1 -and $fc.Components.Count -eq 1) 'actual forensic coverage'
 foreach($ext in '.html','.fa.html'){
  $page=[io.file]::ReadAllText("$forDir\Overview$ext")
+ Confirm-Suite ($page.Contains('Simulated.Signal') -and $page.Contains('>321<') -and $page.Contains('test-login') -and $page.Contains('4625 / 119') -and $page.Contains('&lt;script&gt;.exe')) 'inline scanner findings and failed logons'
  Confirm-Suite ($page -match 'RecordID 123' -and $page -notmatch '<script>' -and $page -match '&lt;script&gt;' -and ($ext -eq '.fa.html') -eq ($page -match '[\u0600-\u06ff]')) 'forensic views'
 }
 & {

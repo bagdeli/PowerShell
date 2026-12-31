@@ -221,6 +221,15 @@ try {
     $sample='Missing summary'
     Invoke-Scanner 'ClamAV' $fakeExe @($root)
     Assert-Render ($runs[-1].State -eq 'PARTIAL') 'Missing scanner summary'
+    $fixtures=Join-Path $root 'audit-qa'
+    [void][io.directory]::CreateDirectory("$fixtures\05_Software")
+    [void][io.directory]::CreateDirectory("$fixtures\04_Security")
+    '{"Date":"2026-01-01T00:00:00Z","Title":"Test (KB1234567)","Operation":1,"ResultCode":2}'|Set-Content "$fixtures\05_Software\UpdateHistory.txt"
+    '{"Name":"WinDefend","State":"Stopped"}'|Set-Content "$fixtures\05_Software\Services.txt"
+    '{"Tool":"MSRT","State":"No log"}'|Set-Content "$fixtures\04_Security\MicrosoftScannerLogs.txt"
+    $a=Get-ProtectionEvidence $fixtures
+    Assert-Render ($a.History[0].KB -eq 'KB1234567' -and $a.History[0].HotFixRecord -eq 'Unconfirmed' -and $a.History[0].Result -eq 'Succeeded') 'History separate from installed inventory'
+    Assert-Render ($a.Services[0].State -eq 'Stopped' -and $a.ScannerLogs[0].State -eq 'No log') 'No false negative for missing scanner logs'
     $script:simulatedStop=$true
     $fakeExit=-1;$sample='simulated FOUND'
     $beforeReview=$scanReview

@@ -4,7 +4,7 @@ function EncodeHtml($value){[Net.WebUtility]::HtmlEncode([string]$value)}
 function Grid($Id,$Title,$Items,$Columns,$Hint,[switch]$Open){
  $rows=@($Items|Where-Object {$null -ne $_})
  $toggle=if($Open -and $rows.Count){' open'}else{''}
- $html.WriteLine("<details class='panel' id='$Id'$toggle><summary>$(EncodeHtml $Title) <span class='count'>$($rows.Count)</span></summary>")
+ $html.WriteLine("<details class='panel' id='$Id'$toggle><summary>$(EncodeHtml $Title) <span class='count'>$(if($Id -in 'update-state','catalog-info'){Select-Caption 'Source' 'منبع'}else{$rows.Count})</span></summary>")
  if($Hint){$html.WriteLine('<p>'+(EncodeHtml $Hint)+'</p>')}
  if(!$rows.Count){$html.WriteLine("<p>$(Select-Caption 'No observations available for this run.' 'مشاهده‌ای برای این اجرا در دسترس نیست.')</p></details>");return}
  $html.WriteLine("<div class='scroll' tabindex='0'><table><thead><tr>")
@@ -49,7 +49,10 @@ function Grid($Id,$Title,$Items,$Columns,$Hint,[switch]$Open){
     $cell="<span class='tag $tone'>$cell</span>"
    }
    $size=if($col -in 'Detail','Evidence','NextStep','Source','Event'){" class='wide'"}else{''}
-   $html.WriteLine("<td$size dir='auto'>$cell</td>")
+   $direction='auto'
+   if($col -match 'UTC$|^StartTime$'){$direction='ltr';$size=" class='stampcell'"}
+   elseif($col -in 'Path','Object','SHA256','Log','ErrorLog','ActivityLog','Channel'){$direction='ltr';$size=" class='pathcell'"}
+   $html.WriteLine("<td$size dir='$direction'>$cell</td>")
   }
   $html.WriteLine('</tr>')
  }
@@ -62,6 +65,38 @@ function New-ServerStat($Label,$Value,$Link,$Tone,$Count,$Total){
  $width=if($Total -gt 0){[math]::Min(100,[math]::Round(100*$Count/$Total))}else{0}
  $bar=if($Total -gt 0){"<div class='bar'><i style='width:$width%'></i></div>"}
  "<a class='stat $Tone' href='#$Link'><b>$(EncodeHtml $Value)</b>$(EncodeHtml $Label)$bar</a>"
+}
+function Get-ProtectionEvidence($RootDir){
+ function rowsFrom($relative){
+  $file=Join-Path $RootDir $relative
+  if([io.file]::Exists($file)){
+   foreach($line in [io.file]::ReadLines($file)){
+    if($line.Trim()){try{$line|ConvertFrom-Json -ErrorAction Stop}catch{$issues.Add($relative)}}
+   }
+  }
+ }
+ function stamp($v){
+  if($v -is [datetime]){return $v.ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')}
+  if([string]$v -match '^/Date\((-?\d+)'){return ([datetime]'1970-01-01').AddMilliseconds([long]$Matches[1]).ToString('yyyy-MM-dd HH:mm:ss')}
+  return [string]$v
+ }
+ $issues=[collections.generic.list[string]]::new()
+ $build=rowsFrom '01_System\Build.txt'|Select-Object -First 1
+ $version=if($build.CurrentBuild -and $null -ne $build.UBR){"$($build.CurrentBuild).$($build.UBR)"}
+ $hotfixes=@(rowsFrom '05_Software\Hotfixes.txt'|Select-Object HotFixID,Description,InstalledBy,@{n='InstalledOn';e={if($_.InstalledOn.DateTime){$_.InstalledOn.DateTime}else{stamp $_.InstalledOn}}})
+ $history=@(rowsFrom '05_Software\UpdateHistory.txt'|Select-Object -First 100|ForEach-Object {
+  $kb=if($_.Title -match '\bKB[0-9]{4,10}\b'){$Matches[0]}else{''}
+  $action=switch([int]$_.Operation){1{'Install'} 2{'Uninstall'} default{'Unknown'}}
+  $result=switch([int]$_.ResultCode){2{'Succeeded'} 3{'With errors'} 4{'Failed'} 5{'Aborted'} default{'Unknown'}}
+  [pscustomobject]@{UTC=stamp $_.Date;KB=$kb;Title=$_.Title;Operation=$action;Result=$result;HResult=$_.HResult;HotFixRecord=if($kb -and $kb -in $hotfixes.HotFixID){'Listed'}else{'Unconfirmed'}}
+ })
+ $services=@(rowsFrom '05_Software\Services.txt'|Where-Object Name -in 'WinDefend','WdNisSvc','Sense','MsMpSvc'|Select-Object Name,State,StartMode)
+ $defender=@(rowsFrom '04_Security\Defender.txt'|Select-Object AMProductVersion,AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion,IsTamperProtected,@{n='SignatureUTC';e={stamp $_.AntivirusSignatureLastUpdated}},@{n='QuickScanUTC';e={stamp $_.QuickScanEndTime}},@{n='FullScanUTC';e={stamp $_.FullScanEndTime}})
+ $detections=@(rowsFrom '04_Security\Detections.txt'|Select-Object -First 100|ForEach-Object {
+  [pscustomobject]@{UTC=stamp $_.InitialDetectionTime;ThreatID=$_.ThreatID;ActionSuccess=$_.ActionSuccess;Process=$_.ProcessName;Resources=$_.Resources -join ' | '}
+ })
+ $tools=@(rowsFrom '04_Security\MicrosoftScannerLogs.txt')
+ [pscustomobject]@{Build=$version;Hotfixes=$hotfixes;History=$history;Services=$services;Defender=$defender;Detections=$detections;ScannerLogs=$tools;ParseIssues=@($issues|Sort-Object -Unique)}
 }
 function Publish([switch]$Simulated) {
  $csv=@{Encoding='UTF8'}
@@ -116,8 +151,10 @@ function Publish([switch]$Simulated) {
  $heading="$machine | $($os.Caption) | $($os.Version) build $($os.BuildNumber)"
  $period="Requested event window (UTC): $from to $to. Snapshots taken after window end."
  $warning='Counts refer to selected records only. Missing logs, audit settings, retention and clock offset can affect results. No automated compromise verdict.'
+ $protection=Get-ProtectionEvidence $root
  $securityReport=Get-SecuritySummary
  $summaryData=[ordered]@{
+  ProtectionEvidence=$protection
   Indicators=$signals
   NotableEvents=@(if($observations){$observations.Values|Sort-Object LatestUtc -Descending})
   Maintenance=$maintenance;Archive=$archive;ImageScan=$imageResult
@@ -217,8 +254,13 @@ $(New-ArchiveSummary $archive $imageResult)
   if($maintenance.Legacy){$hint+=Select-Caption ' Server 2012 / R2 standard ESU ended on 2026-10-13. Plan migration.' ' دورهٔ عادی ESU سرور ۲۰۱۲ و R2 در ۱۳ اکتبر ۲۰۲۶ پایان یافت. برای مهاجرت برنامه‌ریزی کنید.'}
   if($maintenance.CatalogRetrievedUtc){$hint=Select-Caption 'Offline Microsoft security metadata. Retrieval time is not a publication date. An empty list cannot establish full coverage.' 'این کاتالوگ فقط اطلاعات امنیتی مایکروسافت را دارد. تاریخ دریافت، تاریخ انتشار نیست. فهرست خالی به معنی پوشش کامل نیست.'}
   Write-TrustTables $maintenance.Trust
-  Grid 'update-state' $(Select-Caption 'Windows Update coverage' 'پوشش به‌روزرسانی ویندوز') ([pscustomobject]$maintenance) @('State','Source','CheckedUtc','CatalogRetrievedUtc','CatalogSHA256','OS','Build','Reboot','Detail') $hint -Open
-  Grid 'updates' $(Select-Caption 'Applicable software updates' 'به‌روزرسانی‌های قابل اعمال') $maintenance.Pending @('KB','Catalog','Decision','Reason','SupersedesKB','IncludesKB','UnmappedIDs','Title','Severity','Category','Optional','Hidden','Downloaded','LastRevisionUtc','Revision','UpdateID') $(Select-Caption 'SupersedesKB lists older updates in this chain. IncludesKB lists bundled components. UnmappedIDs have no confirmed KB. Rescan after installing the parent. KB links open the Microsoft Update Catalog. Optional and hidden items require review. The date describes metadata revision. A cached result may be stale.' 'SupersedesKB وصله‌های جایگزین‌شده و IncludesKB اجزای داخل بسته را نشان می‌دهد. UnmappedIDs تعداد شناسه‌های فاقد شمارهٔ قطعی است. پس از نصب بستهٔ اصلی دوباره بررسی کنید. پیوند KB کاتالوگ مایکروسافت را باز می‌کند. موارد اختیاری و پنهان را بررسی کنید. تاریخ مربوط به بازبینی اطلاعات بسته است. نتایج محلی ممکن است قدیمی باشند.') -Open
+  $offered=if($maintenance.State -in 'OK','OfflineCatalog','Cached'){@($maintenance.Pending|Where-Object {$_}).Count}else{Select-Caption 'Unknown' 'نامشخص'}
+  $html.WriteLine("<h2>$(Select-Caption 'Updates offered in this search' 'تعداد وصله‌های پیشنهادی این جست‌وجو') · $offered</h2>")
+  Grid 'update-state' $(Select-Caption 'Search scope and catalog' 'پوشش به‌روزرسانی ویندوز و منبع جست‌وجو') ([pscustomobject]$maintenance) @('State','Source','CheckedUtc','OS','Build','Reboot') $hint -Open
+  Grid 'catalog-info' $(Select-Caption 'Catalog identity and search diagnostics' 'مشخصات کاتالوگ و جزئیات جست‌وجو') ([pscustomobject]$maintenance) @('CatalogRetrievedUtc','CatalogVerifiedUtc','CatalogSHA256','Detail') ''
+  Grid 'history-kb' $(Select-Caption 'Update history · latest 100' 'تاریخچهٔ وصله‌ها · حداکثر ۱۰۰ ردیف اخیر') $protection.History @('UTC','KB','Title','Operation','Result','HotFixRecord') $(Select-Caption 'History is separate from updates currently offered. HotFixRecord cross-checks the partial local hotfix inventory.' 'تاریخچه را با پیشنهادهای فعلی جمع نکنید. ستون آخر تطبیق با فهرست محدود محلی HotFix است.') -Open
+  Grid 'local-kb' $(Select-Caption 'Local hotfix inventory' 'فهرست محلی وصله‌ها') $protection.Hotfixes @('HotFixID','Description','InstalledOn','InstalledBy') ''
+  Grid 'updates' $(Select-Caption 'Applicable software updates' 'به‌روزرسانی‌های قابل اعمال') $maintenance.Pending @('KB','Title','Catalog','Decision','Severity','Reason','SupersedesKB','IncludesKB','UnmappedIDs','Category','Optional','Hidden','Downloaded','LastRevisionUtc','Revision','UpdateID') $(Select-Caption 'SupersedesKB lists older updates in this chain. IncludesKB lists bundled components. UnmappedIDs have no confirmed KB. Rescan after installing the parent. KB links open the Microsoft Update Catalog. Optional and hidden items require review. The date describes metadata revision. A cached result may be stale.' 'SupersedesKB وصله‌های جایگزین‌شده و IncludesKB اجزای داخل بسته را نشان می‌دهد. UnmappedIDs تعداد شناسه‌های فاقد شمارهٔ قطعی است. پس از نصب بستهٔ اصلی دوباره بررسی کنید. پیوند KB کاتالوگ مایکروسافت را باز می‌کند. موارد اختیاری و پنهان را بررسی کنید. تاریخ مربوط به بازبینی اطلاعات بسته است. نتایج محلی ممکن است قدیمی باشند.') -Open
   Grid 'verification' $(Select-Caption 'Post-installation check' 'بررسی پس از نصب') $maintenance.Verification @('KB','Result','Offered','InstalledRecord') $(Select-Caption 'An update can disappear through supersedence or policy changes. Confirm installation independently.' 'جایگزینی بسته یا تغییر سیاست ممکن است باعث حذف آن از پیشنهادها شود. ثبت نصب را جداگانه بررسی کنید.') -Open
   Grid 'config' $(Select-Caption 'Configuration and persistence review' 'بررسی تنظیمات و ماندگاری دسترسی') $maintenance.Review @('State','Area','Item','Value','NextStep') $(Select-Caption 'Review leads against approved changes. Legitimate management software can produce these observations.' 'موارد را با تغییرات مجاز تطبیق دهید. نرم‌افزارهای مدیریتی معتبر هم ممکن است این نشانه‌ها را ایجاد کنند.') -Open
   Grid 'access' $(Select-Caption 'Local administrative and remote access' 'دسترسی مدیریتی و راه‌دور محلی') $maintenance.Members @('Group','Account','GroupSid') $(Select-Caption 'Direct local members only. Check group changes, account creation and recent logons. Review domain and nested access separately.' 'فقط اعضای مستقیم محلی. تغییر گروه، ساخت حساب و ورود اخیر را بررسی کنید. دسترسی دامنه و گروه‌های تو‌در‌تو را جدا بررسی کنید.')
@@ -244,6 +286,11 @@ $(New-ArchiveSummary $archive $imageResult)
  Grid 'signals' $(Select-Caption 'Forensic signals requiring context' 'نشانه‌های فارنزیک نیازمند بررسی') $signals @('Rule','Count','LatestUtc','Channel','EventID','RecordID') $(Select-Caption 'Match the latest record with original EVTX and authorized actions. Missing telemetry can hide activity.' 'شناسه آخرین رکورد را با لاگ اصلی و تغییرات مجاز تطبیق دهید. رخدادها اثبات نفوذ نیستند و کمبود داده می‌تواند فعالیت را پنهان کند.') -Open
  Grid 'counts' $(Select-Caption 'Selected records by event' 'شمار رکوردهای منتخب به تفکیک رخداد') $summary @('Event','Count') $(Select-Caption 'See 07_Events for the exported logs and 08_Timeline for the selected rows.' 'لاگ‌های صادرشده در 07_Events و ردیف‌های منتخب در 08_Timeline ذخیره شده‌اند.') -Open
  Grid 'latest' $(Select-Caption 'Recent records by channel' 'تازه‌ترین رکوردهای هر کانال') $preview @('UTC','Channel','RecordID','EventID','Action','Subject','Target','SourceAddress','LogonType','Domain','LogonID','SessionName') $(Select-Caption 'At most eight selected rows per channel. Correlate by host, UTC, channel and record ID.' 'حداکثر هشت ردیف منتخب از هر کانال. رکوردها را با میزبان، زمان UTC، کانال و شناسهٔ رکورد تطبیق دهید.')
+ $html.WriteLine("<h2>$(Select-Caption 'Microsoft antimalware' 'ضدبدافزار مایکروسافت')</h2>")
+ Grid 'ms-service' $(Select-Caption 'Microsoft services' 'سرویس‌های مایکروسافت') $protection.Services @('Name','State','StartMode') $(Select-Caption 'Status at collection time. Missing evidence cannot establish protection.' 'این وضعیت زمان جمع‌آوری است. نبود داده، حفاظت را تأیید نمی‌کند.') -Open
+ Grid 'ms-status' $(Select-Caption 'Defender and intelligence' 'وضعیت Defender و امضاها') $protection.Defender @('AMProductVersion','AntivirusEnabled','RealTimeProtectionEnabled','IsTamperProtected','AntivirusSignatureVersion','SignatureUTC','QuickScanUTC','FullScanUTC') '' -Open
+ Grid 'ms-threats' $(Select-Caption 'Defender detections · up to 100' 'تشخیص‌های Defender · حداکثر ۱۰۰ ردیف') $protection.Detections @('UTC','ThreatID','ActionSuccess','Process','Resources') '' -Open
+ Grid 'ms-tools' $(Select-Caption 'Safety Scanner and MSRT' 'گزیدهٔ لاگ Safety Scanner و MSRT') $protection.ScannerLogs @('Tool','State','ModifiedUTC','Log','Detail') $(Select-Caption 'Existing excerpts may predate this run. No automatic launch or remediation.' 'گزیدهٔ لاگ موجود ممکن است به اجرای پیشین مربوط باشد. اجرا یا پاک‌سازی خودکار انجام نشده است.') -Open
  Grid 'scans' $(Select-Caption 'Scanner runs' 'اجراهای اسکنر') $runs @('Engine','Target','State','Exit','Result','Seconds','Scanned','Infected','MaxQuietSeconds','PeakSampleMiB','ActivityLog','Log','ErrorLog','Note') $(Select-Caption "Requested engine $Engine. Evidence mode skips the general scan. See process images separately. Check activity, output and errors under 09_Scan. Blank counters are unknown. Quiet time measures unchanged CPU and output." "موتور درخواستی $Engine است. در حالت Evidence اسکن عمومی انجام نمی‌شود. نتیجهٔ پردازش‌ها جداست. لاگ‌های فعالیت، خروجی و خطا را در 09_Scan بخوانید. شمارندهٔ خالی یعنی نامشخص. زمان سکون بر اساس تغییر نکردن CPU و خروجی است.")
  Grid 'leads' $(Select-Caption 'Review leads' 'موارد نیازمند پیگیری') $leads @('Type','Name','Evidence') $(Select-Caption 'An unusual path alone cannot establish malicious activity.' 'غیرمعمول بودن مسیر به‌تنهایی نشانهٔ قطعی فعالیت مخرب نیست.')
  Grid 'roles' $(Select-Caption 'Roles and service signals' 'نقش‌ها و نشانه‌های سرویس‌ها') $roles @('Role','Evidence') $(Select-Caption "$($features.Count) features, $($services.Count) services, $($apps.Count) software entries, $($hot.Count) QFE entries observed. Validate the coverage of each source." "تعداد قابلیت‌ها $($features.Count)، سرویس‌ها $($services.Count)، نرم‌افزارها $($apps.Count) و اصلاحیه‌های QFE برابر $($hot.Count) است. پوشش هر منبع را جداگانه بررسی کنید.")

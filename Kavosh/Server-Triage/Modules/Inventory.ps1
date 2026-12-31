@@ -63,6 +63,27 @@ else{Native '04_Security/ComputerGPO' 'gpresult.exe' @('/scope','computer','/z')
 Snapshot '04_Security/Firewall' {$script:fw=@(Get-NetFirewallProfile -PolicyStore ActiveStore | Select-Object Name,Enabled,DefaultInboundAction,DefaultOutboundAction,LogBlocked,LogAllowed,LogFileName);$fw}
 Native '04_Security/FirewallRules' 'netsh.exe' @('advfirewall','firewall','show','rule','name=all','verbose')
 Snapshot '04_Security/Defender' {$script:def=Get-MpComputerStatus | Select-Object AMProductVersion,AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion,AntivirusSignatureLastUpdated,IsTamperProtected,FullScanEndTime,QuickScanEndTime;$def}
+Snapshot '04_Security/MicrosoftScannerLogs' {
+ foreach($name in 'msert.log','mrt.log'){
+  $tool=if($name -eq 'msert.log'){'Microsoft Safety Scanner'}else{'Malicious Software Removal Tool'}
+  $file="$env:SystemRoot\debug\$name"
+  $time='';$result='Unavailable';$lines=''
+  try{
+   if(!(Test-Path -LiteralPath $file -PathType Leaf -ErrorAction Stop)){$result='No log'}
+   else{
+    $info=Get-Item -LiteralPath $file -Force -ErrorAction Stop
+    if(($info.Attributes -bor $info.Directory.Attributes) -band [io.fileattributes]::ReparsePoint){throw 'Linked scanner log'}
+    $time=$info.LastWriteTimeUtc.ToString('o')
+    $tail=@(Get-Content -LiteralPath $file -Tail 120 -ErrorAction Stop)
+    $lines=($tail | Where-Object {$_ -match 'result|return code|finished|threat|infect|detect|error|remov|clean|scan started'}|Select-Object -Last 12) -join ' | '
+    if(!$lines){$lines=($tail|Select-Object -Last 6) -join ' | '}
+    if($lines.Length -gt 2400){$lines=$lines.Substring($lines.Length-2400)}
+    $result=if($lines){'Excerpt only'}else{'Empty'}
+   }
+  }catch{$result='Read failed'}
+  [pscustomobject]@{Tool=$tool;Log=$name;ModifiedUTC=$time;State=$result;Detail=$lines}
+ }
+}
 Snapshot '04_Security/Detections' {
  $script:threats=@(Get-MpThreatDetection | Select-Object ThreatID,InitialDetectionTime,ActionSuccess,Resources,ProcessName)
  $threats

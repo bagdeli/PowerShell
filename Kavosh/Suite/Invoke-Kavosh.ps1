@@ -1,5 +1,5 @@
 ﻿#requires -Version 5.1
-# Kavosh Windows Suite 4.8.0
+# Kavosh Windows Suite 4.9.0
 [CmdletBinding()]
 param(
  [ValidateSet('Menu','Watch','ActiveDirectory','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration','Reports','Patches','Health','Pack','VerifyPack','Dashboard')][string]$Action='Menu',
@@ -37,7 +37,7 @@ try{
  if($Action -eq 'Status'){Show-RunStatus -Follow:$Follow;exit 0}
  if($Follow){throw 'Use -Follow with -Action Status.'}
 $menu=$Action -eq 'Menu' -or $ResumeMenu
-Write-Host 'Kavosh Windows Suite 4.8.0' -ForegroundColor Cyan
+Write-Host 'Kavosh Windows Suite 4.9.0' -ForegroundColor Cyan
 . "$base\Modules\Menu.ps1"
 if($Action -eq 'Migration'){Show-ServiceMigration $base;exit 0}
 if($Action -eq 'Menu'){
@@ -210,7 +210,7 @@ if($forensic){
  if($hasKit){
   Enter-RunStep VerifyKit
   $pin=Confirm-FieldKit $base $ApprovalFile
-  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.8.0 release.'}
+  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.9.0 release.'}
  }else{Read-TransferIndex $base Package.csv}
  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.7.0'){Write-Warning 'Older Ready kit. Extended forensic signals unavailable. Refresh with 9 on a connected PC.'}
  $Engine='ClamAV'
@@ -240,7 +240,7 @@ if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version
 }
 Enter-RunStep CaseFolder
 if($Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.6.0'){
- Write-Warning 'Older kit. For replacement and bundle details run P from the 4.8.0 launcher or refresh the kit with 9.'
+ Write-Warning 'Older kit. For replacement and bundle details run P from the 4.9.0 launcher or refresh the kit with 9.'
 }
 $caseId=if($ResumeId){$ResumeId.Split('-')[-1]}else{[datetime]::UtcNow.ToString('yyyyMMddHHmmss')+[guid]::NewGuid().ToString('N').Substring(0,18)}
 $legacy=$Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.5.1'

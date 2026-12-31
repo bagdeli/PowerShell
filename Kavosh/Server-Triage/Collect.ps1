@@ -136,8 +136,10 @@ try {
  if(!(Test-Path -LiteralPath $parent)){[void][IO.Directory]::CreateDirectory($parent)}
  if((Get-Item -LiteralPath $parent -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Results must not be a link.'}
  $root=Join-Path $parent $caseId
- [void][IO.Directory]::CreateDirectory($root)
- & "$env:SystemRoot\System32\icacls.exe" $root /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+ if(Test-Path -LiteralPath $root){throw 'Existing evidence directory refused. Start a new case.'}
+ [void](New-Item -ItemType Directory -Path $root -ErrorAction Stop)
+ $evidenceReader=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+ & "$env:SystemRoot\System32\icacls.exe" $root /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' ("*"+$evidenceReader+':(OI)(CI)RX') | Out-Null
  if($LASTEXITCODE){throw 'Could not restrict evidence folder. Use a private NTFS directory.'}
  $log=Join-Path $root 'collection.log'
  $brand="Kavosh Etela'at Radin Parsian"

@@ -159,6 +159,17 @@ thead th[aria-sort="descending"]:after{content:" \2193"}
 .archive bdi{direction:ltr;display:inline-block}
 .scan-link{margin-block:12px}
 @media(max-width:850px){.archive{grid-template-columns:1fr}}
+summary,.panel summary,h2,.band h2,.focus h2{font-size:21px;font-weight:800;line-height:1.7;color:#0c304b}
+.panel summary{background:#edf5f8;padding:10px 14px;border-inline-start:5px solid #08786e;border-radius:7px}
+.scroll{max-width:100%;min-width:0;isolation:isolate}
+@media screen{
+.scroll th{background:#123752;color:white;font-size:14px;font-weight:700;padding:12px}
+.scroll td{line-height:1.65;font-size:14px;min-width:120px}
+.scroll td.wide{min-width:270px}
+.scroll td[dir=ltr]{text-align:left;unicode-bidi:isolate}
+.scroll tr:nth-child(even) td{background:#f1f6fa}
+.scroll tr:hover td{background:#daf3ee}
+.scroll td.stampcell{min-width:238px;white-space:nowrap}.scroll td.pathcell{min-width:275px}}
 @media print{
 .tools{display:none!important}
 html[dir=rtl] .hero{background:white}
