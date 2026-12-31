@@ -1,10 +1,12 @@
-# Kavosh Windows Suite 4.2.0
+# Kavosh Windows Suite 4.3.0
 
-[دریافت بستهٔ یکپارچه](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v4.2.0/KavoshSuite-4.2.0.zip) · [راهنما](Suite/README.md) · [تحلیل و AI](Suite/AGENTS.md)
+[دریافت بستهٔ یکپارچه](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v4.3.0/KavoshSuite-4.3.0.zip) · [راهنما](Suite/README.md) · [تحلیل و AI](Suite/AGENTS.md)
+
+برای سرور آفلاین، در نسخهٔ تمیز ۹ را انتخاب و پس از READY کل پوشهٔ برنامه را منتقل کنید. کد روی صفحه را برای مقایسه در مقصد جداگانه ثبت کنید. برای انتقال دانلود قبلی 4.2.0 از ۷ و سپس I استفاده کنید.
 
 نسخهٔ جدید، بررسی ویندوز، اعتماد، امنیت، دامنه و GPO را با یک منو و یک پرونده ارائه می‌کند. ZIP را روی دیسک محلی استخراج و `Start Kavosh.cmd` را اجرا کنید. دو پوشهٔ Server-Triage و Domain-Doctor در مخزن، سورس موتورهای تخصصی هستند. برای نصب از ZIP یکپارچه استفاده کنید.
 
-[هش فایل‌های انتشار](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v4.2.0/SHA256SUMS.txt) را کنترل کنید. اگر سیاست سازمان به تأیید مستقل نیاز دارد، هش مصوب را از مسیر دیگری دریافت کنید. فایل‌ها امضای Authenticode ندارند. برای کار در محیط حساس، نسخه را ابتدا در آزمایشگاه و تحت سیاست اجرای همان سازمان اعتبارسنجی کنید.
+[هش فایل‌های انتشار](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v4.3.0/SHA256SUMS.txt) را کنترل کنید. اگر سیاست سازمان به تأیید مستقل نیاز دارد، هش مصوب را از مسیر دیگری دریافت کنید. فایل‌ها امضای Authenticode ندارند. برای کار در محیط حساس، نسخه را ابتدا در آزمایشگاه و تحت سیاست اجرای همان سازمان اعتبارسنجی کنید.
 
 هر دو ابزار گزارش فارسی و انگلیسی، آرشیو فشردهٔ قابل تأیید، بازهٔ جداگانه برای هر کانال، نمایش گسترهٔ واقعی Security، ثبت عامل و هدف رخدادها و اسکن اختیاری آفلاین فایل‌های پردازش دارند. [گزارش فارسی سرور](Server-Triage/examples/Example-Report.fa.html) و [گزارش فارسی دامنه](Domain-Doctor/examples/Example-Report.fa.html) را کنار نمونهٔ انگلیسی نگه دارید. راهنمای هر ابزار شامل تنظیمات سریع، عمیق و پیشرفته است.
 

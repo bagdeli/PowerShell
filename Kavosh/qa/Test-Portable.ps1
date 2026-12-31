@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-4.2.0"
+$root="$Build\KavoshSuite-4.3.0"
 . "$root\Modules\Portable.ps1"
 $exe=(Get-Process -Id $PID).Path
 $count=0
@@ -34,4 +34,39 @@ Confirm-Portable (([regex]::Matches($body,'Kavosh \| Updates and offline tools')
 $caught=$false
 try{Read-TransferIndex "$work\Copy" Package.csv}catch{$caught=$true}
 Confirm-Portable $caught 'tamper refused'
+Confirm-Portable (@(Get-ChildItem "$work\Copy\Logs\Updates\*.log").Count -ge 1) 'update history beside launcher'
+Confirm-Portable (@(Get-ChildItem "$work\Copy\Logs\Runs\*.log").Count -ge 1) 'diagnostics beside launcher'
+$job="$work\Jobs\20261231-010203-aabbcc"
+$dest="$work\Program"
+function Get-LocalKavoshRoot {"$work\Jobs"}
+function Get-KavoshTrustFolder {"$work\Private"}
+Read-TransferIndex $root Package.csv "$job\Ready"
+foreach($n in 'Offline/Files.csv','Offline/ClamAV/clamscan.exe','Optional/Microsoft/msert.exe','Optional/Microsoft/mpam-fe.exe','Optional/Microsoft/autorunsc64.exe','Optional/Microsoft/Eula.txt','Optional/Microsoft/autorunsc64.exe.json','Optional/Microsoft/msert.exe.json','Optional/Microsoft/mpam-fe.exe.json'){
+ [void][io.directory]::CreateDirectory([io.path]::GetDirectoryName("$job\Ready\$n"))
+ [io.file]::WriteAllText("$job\Ready\$n",'fixture')
+}
+@(Get-ChildItem "$job\Ready" -File -Recurse)|ForEach-Object {
+ [pscustomobject]@{Path=$_.FullName.Substring($job.Length+7).Replace('\','/');SHA256=(Get-FileHash -LiteralPath $_.FullName).Hash}
+}|Export-Csv "$job\Ready\Field.csv" -NoTypeInformation
+[void][io.directory]::CreateDirectory("$job\Approval")
+$hash=(Get-FileHash "$job\Ready\Field.csv").Hash
+[io.file]::WriteAllText("$job\Approval\Kavosh-Approval.txt",$hash)
+Import-LocalKit $dest
+Confirm-Portable ((Get-ApprovedCache $dest) -eq "$dest\Ready") 'import without download'
+Confirm-Portable ((Get-FieldCode $hash) -match '^[A-F0-9]{6}(-[A-F0-9]{6}){3}$') 'display code'
+Confirm-Portable (!(Test-Path "$dest\Approval")) 'approval stays independent'
+function Get-RemoteMarker($Url){'unchanged'}
+function Write-RunEvent {}
+$prior=@{Markers=@{'autorunsc64.exe'='unchanged';'mpam-fe.exe'='unchanged';'msert.exe'='unchanged'}}
+$markers=@{}
+Sync-MicrosoftFiles "$work\Output" "$dest\Ready" $prior $markers
+Confirm-Portable ($markers.Count -eq 3 -and (Test-Path "$work\Output\Optional\Microsoft\mpam-fe.exe")) 'current files reused'
+[io.file]::WriteAllText("$job\Ready\Offline\Files.csv",'bad')
+$caught=$false
+try{Import-LocalKit $dest}catch{$caught=$true}
+Confirm-Portable ($caught -and (Get-ApprovedCache $dest) -eq "$dest\Ready") 'bad update preserves current kit'
+[io.file]::WriteAllText("$dest\Ready\Offline\Files.csv",'tamper')
+$caught=$false
+try{Get-ApprovedCache $dest}catch{$caught=$true}
+Confirm-Portable $caught 'cache tamper rejected'
 "PASS $count portable checks on $($PSVersionTable.PSVersion)"

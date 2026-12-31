@@ -1,6 +1,6 @@
 #requires -Version 5.1
 [CmdletBinding()]
-param([ValidateSet('Prepare','SafetyScanner')][string]$Action='Prepare')
+param([ValidateSet('autorunsc64.exe','msert.exe','mpam-fe.exe')][string[]]$Only,[ValidateSet('Prepare','SafetyScanner')][string]$Action='Prepare')
 $ErrorActionPreference='Stop'
 if($env:KAVOSH_SUPPORT_RUN -and (Test-Path -LiteralPath "$PSScriptRoot\Diagnostics.ps1")){
  . "$PSScriptRoot\Diagnostics.ps1"
@@ -39,6 +39,7 @@ $failed=0
 try{
  if($PSVersionTable.PSEdition -eq 'Desktop'){[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12}
  foreach($name in $links.Keys){
+  if($Only -and $name -notin $Only){continue}
   $work=Join-Path $dest ([guid]::NewGuid().ToString('N'))
   [void][IO.Directory]::CreateDirectory($work)
   try{

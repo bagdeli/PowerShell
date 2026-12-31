@@ -1,5 +1,5 @@
 ﻿#requires -Version 5.1
-# Kavosh Windows Suite 4.2.0
+# Kavosh Windows Suite 4.3.0
 [CmdletBinding()]
 param(
  [ValidateSet('Menu','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline')][string]$Action='Menu',
@@ -30,12 +30,12 @@ try{
  if($Action -eq 'Status'){Show-RunStatus -Follow:$Follow;exit 0}
  if($Follow){throw 'Use -Follow with -Action Status.'}
 $menu=$Action -eq 'Menu' -or $ResumeMenu
-Write-Host 'Kavosh Windows Suite 4.2.0' -ForegroundColor Cyan
+Write-Host 'Kavosh Windows Suite 4.3.0' -ForegroundColor Cyan
 if($Action -eq 'Menu'){
  while($true){
   Write-Host ''
   Write-Host 'Kavosh | Main menu' -ForegroundColor Cyan
-  Write-Host '0  Offline Quick on this computer (requires an approved Ready folder)'
+  Write-Host '0  Offline Quick on this computer (uses the prepared kit in this folder)'
   Write-Host '1  Local Windows assessment and CA review (client or server)'
   Write-Host '2  Combined Windows + domain and GPO assessment (uses internal network)'
   Write-Host '3  Domain, GPO and membership only (uses internal network)'
@@ -44,7 +44,7 @@ if($Action -eq 'Menu'){
   Write-Host '6  Local readiness and package check'
   Write-Host '7  Updates and optional tools'
   Write-Host '8  Show recent support logs'
-  Write-Host '9  Prepare ALL offline tools on a connected PC'
+  Write-Host '9  Check and refresh offline tools in this folder (connected PC)'
   $choice=Read-Host 'Choose 0-9 or Q to exit [6]'
   if($null -eq $choice -or $choice -eq 'Q'){exit 0}
   if(!$choice){$choice='6'}
@@ -58,6 +58,7 @@ if($Action -eq 'Menu'){
   }catch{Write-Host "Operation stopped. $($_.Exception.Message)" -ForegroundColor Yellow}
  }
 }
+$logGroup=if($Action -in 'Update','Prepare'){'Updates'}else{'Runs'}
 Start-RunTrace -ResumeId $ResumeId
 Enter-RunStep $Action
 . "$base\Modules\Suite.ps1"
@@ -67,18 +68,26 @@ if($Action -eq 'Prepare'){
  $script:ExitStatus=0
  exit 0
 }
-if($Action -notin 'Status','Check','Trust','VMware'){
+if($Action -in 'Host','Domain','Combined','Check','Trust' -and (Test-Path -LiteralPath "$base\Ready\Field.csv")){
+ . "$PSScriptRoot\LogArchive.ps1"
+ . "$PSScriptRoot\ImageAudit.ps1"
+ Enter-RunStep VerifyKit
+ $base=Get-LocalSuite "$base\Ready"
+ [void](Confirm-FieldKit $base $ApprovalFile)
+ Enter-RunStep $Action
+}elseif($Action -notin 'Status','Check','Trust','VMware','Offline'){
  $base=Get-LocalSuite $base
 }
 $offlineQuick=$Action -eq 'Offline'
 if($offlineQuick){
- if(!(Test-Path -LiteralPath "$base\Field.csv")){throw 'Use Start Offline.cmd in a Ready folder from Prepare Offline.cmd.'}
+ if(Test-Path -LiteralPath "$base\Ready\Field.csv"){$base="$base\Ready"}
+ if(!(Test-Path -LiteralPath "$base\Field.csv")){throw 'Use Start Offline.cmd after option 9 finishes. To import a previous job choose 7 then I.'}
  if($OnlineUpdates -or $VerifyKB -or $ChannelHours){throw 'Offline Quick uses only its local 24-hour plan.'}
  $Profile='Quick';$Days=1;$Mode='Quick';$Engine='ClamAV';$ImageScan='Quick'
 }
 switch($Action){
  'Check'{Test-SuiteFiles $base;$script:ExitStatus=0;exit 0}
- 'Update'{Show-KavoshUpdates $base;$script:ExitStatus=0;exit $script:ExitStatus}
+ 'Update'{Show-KavoshUpdates $base $PSScriptRoot;$script:ExitStatus=0;exit $script:ExitStatus}
  'Trust'{& $exe -NoProfile -File "$base\TrustTools.ps1" -Action Review;$script:ExitStatus=$LASTEXITCODE;exit $script:ExitStatus}
  'VMware'{& "$base\Start VMware Review.cmd" -Interactive;$script:ExitStatus=$LASTEXITCODE;exit $script:ExitStatus}
 }
@@ -94,17 +103,18 @@ if(!$admin -and $Action -ne 'Domain'){
  Enter-RunStep Elevation
  $resume=if($script:TraceFile){' -ResumeId '+$env:KAVOSH_SUPPORT_RUN}else{''}
  if($ApprovalFile){throw 'Run elevated when supplying an approval path.'}
- $entry=Join-Path $base 'Invoke-Kavosh.ps1'
+ $entry=Join-Path $PSScriptRoot 'Invoke-Kavosh.ps1'
  $p=Start-Process -FilePath $exe -ArgumentList ('-NoProfile -File "' + $entry + '" -ResumeMenu -Action '+$Action+$resume) -Verb RunAs -Wait -PassThru
  $script:ExitStatus=$p.ExitCode;exit $script:ExitStatus
 }
 Enter-RunStep Options
 if(!$Days){$Days=if($Profile -eq 'Quick'){1}else{7}}
-. "$base\LogArchive.ps1"
-. "$base\ImageAudit.ps1"
+. "$PSScriptRoot\LogArchive.ps1"
+. "$PSScriptRoot\ImageAudit.ps1"
 $pin=''
 if($offlineQuick){
  Enter-RunStep VerifyKit
+ $base=Get-LocalSuite $base
  $pin=Confirm-FieldKit $base $ApprovalFile
  $Action='Host'
  Write-Host 'Offline Quick | 24 hours | cached patch data | ClamAV targeted scan and process files. No downloads or installation.'
@@ -164,7 +174,13 @@ exit $script:ExitStatus
  if($script:TraceFile){
   $end=if(!$script:TraceOwner){'RETURN'}else{'END'}
   Write-RunEvent $end Run -Ms $script:TraceClock.ElapsedMilliseconds -Code $script:ExitStatus
-  Write-Host "Support log: $script:TraceFile"
+  try{
+   $dir=New-LogFolder $PSScriptRoot $logGroup
+   $name=Split-Path $script:TraceFile -Leaf
+   if($ResumeId){$name='Admin-'+$name}
+   [io.file]::Copy($script:TraceFile,"$dir\$name",$false)
+   Write-Host "Saved log: $dir\$name"
+  }catch{Write-Warning "Cannot copy log to this folder. Original log: $script:TraceFile"}
  }
  $env:KAVOSH_SUPPORT_RUN=$priorRun
 }

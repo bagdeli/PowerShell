@@ -1,7 +1,7 @@
 #requires -Version 5.1
 # Run on a clean, connected Windows x64 workstation only. No elevation needed.
 [CmdletBinding()]
-param([switch]$IncludeMicrosoftTools,[switch]$Refresh,[ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedSha256)
+param([switch]$SuitePreparation,[string]$ReuseFrom,[switch]$IncludeMicrosoftTools,[switch]$Refresh,[ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedSha256)
 $ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue'
 if(-not [Environment]::Is64BitProcess -or $PSScriptRoot -notmatch '^[A-Za-z]:\\' -or
    [IO.DriveInfo]::new($PSScriptRoot.Substring(0,1)).DriveType -ne 'Fixed'){throw 'Use a local fixed drive and 64-bit Windows PowerShell.'}
@@ -29,6 +29,20 @@ try{
  if($ExpectedSha256 -and ('sha256:'+$ExpectedSha256) -ne $asset[0].digest){throw 'ClamAV digest differs from approved release.'}
  $url=$asset[0].browser_download_url
  if($url -notmatch '^https://github.com/Cisco-Talos/clamav/releases/download/clamav-[0-9.]+/clamav-[0-9.]+\.win\.x64\.zip$'){throw 'Unexpected download URL.'}
+ $bin=$null
+ if($ReuseFrom){
+  . "$PSScriptRoot\LogArchive.ps1"
+  . "$PSScriptRoot\ImageAudit.ps1"
+  $prior=Get-VerifiedClam $ReuseFrom ''
+  $old=[io.file]::ReadAllText("$ReuseFrom\Offline\Source.json")|ConvertFrom-Json
+  if($old.Digest -eq $asset[0].digest -and $old.Release -ceq $url){
+   Copy-Item -LiteralPath "$ReuseFrom\Offline" -Destination "$work\Offline" -Recurse
+   [void](Get-VerifiedClam $work $prior.Receipt)
+   $bin="$work\Offline\ClamAV"
+   Write-Host 'ClamAV engine matches GitHub. Reusing verified files and checking database updates.'
+  }
+ }
+ if(!$bin){
  Write-Host "Downloading $url"; $zip="$work\release.zip"
  Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip -TimeoutSec 1200
  if((Get-Item -LiteralPath $zip).Length -ne $asset[0].size -or ('sha256:'+(Get-FileHash -LiteralPath $zip).Hash) -ne $asset[0].digest){throw 'ClamAV release digest mismatch.'}
@@ -36,6 +50,7 @@ try{
  $exe=@(Get-ChildItem -LiteralPath "$work\unpacked" -Filter clamscan.exe -File -Recurse)
  if($exe.Count -ne 1){throw 'Unexpected release layout.'}
  $bin=$exe[0].DirectoryName
+ }
  $db="$bin\database";[void][IO.Directory]::CreateDirectory($db)
  [IO.File]::WriteAllText("$work\fresh.conf","DatabaseMirror database.clamav.net`r`n")
  Push-Location -LiteralPath $bin
@@ -76,8 +91,10 @@ try{
  try{[IO.Directory]::Move($stage,$kit)}
  catch{if($backup -and !(Test-Path -LiteralPath $kit)){[IO.Directory]::Move($backup,$kit)};throw}
  Write-Host "ClamAV ready: $kit"
+ if(!$SuitePreparation){
  Write-Host "Trusted preparation record saved automatically: $savedReceipt"
  Write-Host 'For another PC, deliver this record separately to %LOCALAPPDATA%\Kavosh\Trust for the account running the tool.'
+ }
 }finally{
  [Net.ServicePointManager]::SecurityProtocol=$previousTls
  $check=Get-Item -LiteralPath $work -Force

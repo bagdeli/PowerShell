@@ -71,7 +71,128 @@ function Get-LocalSuite($Source){
  if($idx -eq 'Package.csv'){Write-Host 'Only program files are staged from a plain release. Choose Prepare Offline on a connected PC to include tools.'}
  return $local
 }
-function Complete-FieldKit($Program,$Tools,$Job){
+function Assert-PortableRoot($Root){
+ if($Root -notmatch '^[A-Za-z]:\\' -or [io.driveinfo]::new($Root.Substring(0,1)).DriveType -notin 'Fixed','Removable'){throw 'Extract the suite on a writable local drive or USB drive.'}
+ for($p=Get-Item -LiteralPath $Root -Force;$p;$p=$p.Parent){
+  if($p -isnot [io.directoryinfo] -or ($p.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Use a local folder without links.'}
+ }
+}
+function Get-FieldCode($Hash){
+ return ($Hash.Substring(0,24) -replace '(.{6})(?=.)','$1-')
+}
+function Get-ApprovedCache($Root){
+ $path="$Root\Ready"
+ if(!(Test-Path -LiteralPath "$path\Field.csv")){return}
+ Assert-PortableRoot $path
+ $hash=(Get-FileHash -LiteralPath "$path\Field.csv").Hash
+ $record=Join-Path (Get-KavoshTrustFolder) "Field-$hash.txt"
+ if(![io.file]::Exists($record) -or [io.file]::ReadAllText($record).Trim() -ne $hash){return}
+ Read-TransferIndex $path Field.csv
+ if((Get-FileHash -LiteralPath "$path\Field.csv").Hash -ne $hash){throw 'Cache changed.'}
+ return $path
+}
+function Get-RemoteMarker($Url){
+ try{
+  $r=[Net.HttpWebRequest]::Create($Url)
+  $r.Method='HEAD'
+  $r.Timeout=20000
+  $r.Headers['Cache-Control']='no-cache'
+  $response=$r.GetResponse()
+  try{
+   $tag=$response.Headers['ETag']
+   if($response.ResponseUri.Scheme -eq 'https' -and [int]$response.StatusCode -eq 200 -and $tag -cmatch '^"[^"]+"$' -and $response.ContentLength -gt 0){
+    return "$($response.ResponseUri.GetLeftPart([UriPartial]::Path))|$tag|$($response.ContentLength)"
+   }
+  }finally{$response.Close()}
+ }catch{Write-Host 'No reliable remote marker. A verified download is required.'}
+}
+function Sync-MicrosoftFiles($Tools,$Cache,$Prior,$Markers,[switch]$Explorer){
+ $links=[ordered]@{
+  'autorunsc64.exe'='https://download.sysinternals.com/files/Autoruns.zip'
+  'msert.exe'='https://go.microsoft.com/fwlink/?LinkID=212732'
+  'mpam-fe.exe'='https://go.microsoft.com/fwlink/?LinkID=121721&arch=x64'
+ }
+ if($Explorer){$links=@{'procexp64.exe'='https://download.sysinternals.com/files/ProcessExplorer.zip'}}
+ foreach($n in $links.Keys){
+  $label='Refresh.'+$n
+  Write-RunEvent START $label
+  $before=Get-RemoteMarker $links[$n]
+  if($Cache -and $before -and $before -ceq $Prior.Markers.$n){
+   $folder='Microsoft'
+   $files=@($n,"$n.json")
+   if($Explorer){
+    $folder=(Get-ChildItem -LiteralPath "$Cache\Optional" -Directory -Filter 'ProcessExplorer-*').Name
+    $files=@($n,'Eula.txt')
+   }elseif($n -eq 'autorunsc64.exe'){$files+='Eula.txt'}
+   [void][io.directory]::CreateDirectory("$Tools\Optional\$folder")
+   foreach($file in $files){[io.file]::Copy("$Cache\Optional\$folder\$file","$Tools\Optional\$folder\$file")}
+   $Markers[$n]=$before
+   Write-Host "Current Microsoft file, using verified copy of $n."
+   Write-RunEvent SKIP $label
+  }else{
+   if($Explorer){& "$Tools\Update-Kavosh.ps1" -Action ProcessExplorer | Out-Host}
+   else{& "$Tools\ScannerTools.ps1" -Action Prepare -Only $n}
+   Write-RunEvent DONE $label
+   if($before -and $before -ceq (Get-RemoteMarker $links[$n])){$Markers[$n]=$before}
+  }
+ }
+}
+function Publish-PortableFolder($Root,$Job,[switch]$Fresh){
+ $ErrorActionPreference='Stop'
+ Assert-PortableRoot $Root
+ $source="$Job\Ready"
+ $hash=[io.file]::ReadAllText("$Job\Approval\Kavosh-Approval.txt").Trim()
+ if($hash -notmatch '^[a-f0-9]{64}$' -or $hash -ne (Get-FileHash -LiteralPath "$source\Field.csv").Hash){throw 'Preparation receipt does not match the stored kit.'}
+ $temp="$Root\Incoming-$([guid]::NewGuid().ToString('N'))"
+ $target="$Root\Ready"
+ if((Test-Path -LiteralPath "$Root\Field.csv") -or (Test-Path -LiteralPath "$Root\Results") -or (Test-Path -LiteralPath "$Root\Ready\Results")){
+  throw 'Prepare from a clean top-level application folder. Keep case data private.'
+ }
+ if($Fresh -and [io.path]::GetPathRoot($source) -eq [io.path]::GetPathRoot($Root)){
+  [io.directory]::Move($source,$temp)
+ }else{
+  [void][io.directory]::CreateDirectory($temp)
+  Read-TransferIndex $source Field.csv $temp
+ }
+ if((Get-FileHash -LiteralPath "$temp\Field.csv").Hash -ne $hash){throw 'Copied inventory changed.'}
+ $receipt=Join-Path (Get-KavoshTrustFolder) "Field-$hash.txt"
+ [void][io.directory]::CreateDirectory((Split-Path $receipt -Parent))
+ Assert-PortableRoot (Split-Path $receipt -Parent)
+ if(![io.file]::Exists($receipt)){
+  $f=[io.file]::Open($receipt,'CreateNew','Write','None')
+  try{$bytes=[text.encoding]::ASCII.GetBytes($hash);$f.Write($bytes,0,$bytes.Length)}finally{$f.Dispose()}
+ }
+ if([io.file]::ReadAllText($receipt).Trim() -ne $hash){throw 'Invalid local trust record.'}
+ $backup=$null
+ if(Test-Path -LiteralPath $target){
+  Assert-PortableRoot $target
+  if(!(Test-Path -LiteralPath "$target\Field.csv") -or (Test-Path -LiteralPath "$target\Results")){throw 'Ready contains other data. Keep evidence private. Extract a clean suite folder.'}
+  $parent=Split-Path $Root -Parent
+  if(!$parent){throw 'Use an application subfolder, not the drive root.'}
+  $backup="$parent\Kavosh-Previous-$([guid]::NewGuid().ToString('N'))"
+  [io.directory]::Move($target,$backup)
+ }
+ try{[io.directory]::Move($temp,$target)}
+ catch{if($backup -and !(Test-Path -LiteralPath $target)){[io.directory]::Move($backup,$target)};throw}
+ if($backup){Write-Host "Previous kit kept at $backup. Outside the application folder."}
+ try{
+  $history=New-LogFolder $Root Updates
+  if(Test-Path -LiteralPath "$target\Field.json"){[io.file]::Copy("$target\Field.json","$history\Inventory-$([guid]::NewGuid().ToString('N')).json")}
+ }catch{Write-Warning 'Inventory history unavailable. See Ready\Field.json.'}
+ Write-Host "READY | Transfer this complete application folder: $Root" -ForegroundColor Green
+ Write-Host 'Keep a separate trusted record of this comparison code for first use on the server:'
+ Write-Host (Get-FieldCode $hash) -ForegroundColor Cyan
+ Write-Host 'Run Start Offline.cmd at the top level. Never transfer private cases or previous reports.'
+}
+function Import-LocalKit($Root){
+ $last=Get-ChildItem -LiteralPath (Get-LocalKavoshRoot) -Directory | Where-Object {
+  $_.Name -match '^\d{8}-\d{6}-[a-f0-9]{6}$' -and (Test-Path -LiteralPath "$($_.FullName)\Ready\Field.csv") -and (Test-Path -LiteralPath "$($_.FullName)\Approval\Kavosh-Approval.txt")
+ }|Sort-Object Name -Descending|Select-Object -First 1
+ if(!$last){throw 'No finished preparation found for this account. Wait for READY or use option 9.'}
+ Write-Host "Importing completed local job $($last.Name). No network freshness check."
+ Publish-PortableFolder $Root $last.FullName
+}
+function Complete-FieldKit($Program,$Tools,$Job,$Markers,$ReleaseHash){
  $ErrorActionPreference='Stop'
  . "$Tools\LogArchive.ps1"
  . "$Tools\ImageAudit.ps1"
@@ -114,7 +235,7 @@ function Complete-FieldKit($Program,$Tools,$Job){
   if((Get-FileHash -LiteralPath "$optional\Microsoft\$n").Hash -ne (Get-Content -LiteralPath "$optional\Microsoft\$n.json" -Raw|ConvertFrom-Json).SHA256){throw 'Microsoft transfer mismatch.'}
  }
  $tool=Get-Content -LiteralPath "$Program\Tool.json" -Raw | ConvertFrom-Json
- $info=[ordered]@{Version=$tool.Version;PreparedUTC=[datetime]::UtcNow.ToString('o');ClamAV=$clam.Version;DatabasePreparedUtc=$clam.Prepared;Microsoft=$versions;ProcessExplorer=$exe.VersionInfo.ProductVersion;TrustPreparedUtc=$lists.PreparedUtc}
+ $info=[ordered]@{Markers=$Markers;ReleaseSHA256=$ReleaseHash;Version=$tool.Version;PreparedUTC=[datetime]::UtcNow.ToString('o');ClamAV=$clam.Version;DatabasePreparedUtc=$clam.Prepared;Microsoft=$versions;ProcessExplorer=$exe.VersionInfo.ProductVersion;TrustPreparedUtc=$lists.PreparedUtc}
  $info|ConvertTo-Json -Depth 4|Set-Content -LiteralPath "$Program\Field.json" -Encoding UTF8
  $files=@(Get-ChildItem -LiteralPath $Program -Force -Recurse -File)
  $files | ForEach-Object {
@@ -128,29 +249,63 @@ function Complete-FieldKit($Program,$Tools,$Job){
  [void][io.directory]::CreateDirectory("$Job\Approval")
  [io.file]::WriteAllText("$Job\Approval\Kavosh-Approval.txt",$digest)
  [io.directory]::Move($Program,"$Job\Ready")
- Write-Host "READY | Copy this entire folder to the server: $Job\Ready" -ForegroundColor Green
- Write-Host "Send the approval file separately through a trusted channel: $Job\Approval\Kavosh-Approval.txt"
- Write-Host 'On the server run Start Offline.cmd. No incident records or previous scans are included.'
- Write-Host 'Only transfer Ready. Keep Work and approval records on this preparation PC.'
 }
 function New-FieldKit($Source){
  $ErrorActionPreference='Stop'
+ Assert-PortableRoot $Source
+ if(Test-Path -LiteralPath "$Source\Field.csv"){throw 'Prepare from the top-level application folder.'}
+ if((Test-Path -LiteralPath "$Source\Results") -or (Test-Path -LiteralPath "$Source\Ready\Results")){throw 'This copy contains case evidence. Prepare from a clean application folder.'}
+ . "$Source\ImageAudit.ps1"
+ $cache=$null
+ $prior=$null
+ $markers=@{}
+ try{
+  $cache=Get-ApprovedCache $Source
+  if($cache){
+   . "$Source\LogArchive.ps1"
+   $oldPin=(Import-Csv -LiteralPath "$cache\Field.csv"|Where-Object Path -eq 'Offline/Files.csv').SHA256
+   [void](Get-VerifiedClam $cache $oldPin)
+   [void](Save-KavoshReceipt $oldPin)
+   $prior=[io.file]::ReadAllText("$cache\Field.json")|ConvertFrom-Json
+  }
+ }catch{$cache=$null;Write-Warning 'Cannot verify previous cache. Fetching fresh files.'}
  $store=Get-LocalKavoshRoot
  if(![Environment]::Is64BitProcess -or [IO.DriveInfo]::new($store.Substring(0,1)).AvailableFreeSpace -lt 6GB){throw 'Use 64-bit Windows with at least 6 GiB free in the local profile.'}
  $job=(New-Item -ItemType Directory -Path "$store\$([datetime]::UtcNow.ToString('yyyyMMdd-HHmmss'))-$([guid]::NewGuid().ToString('N').Substring(0,6))").FullName
  $tools="$job\Work"
- Write-Host "Private local workspace: $job"
+ Write-Host "Final application folder: $Source"
+ Write-Host 'Using temporary local storage until verification succeeds.'
+ Write-Host 'Ignore intermediate work paths. Wait for READY before moving this application folder.'
  Write-Host 'Large downloads can take several minutes per file. Keep this window open.'
  Write-Host 'Downloading the suite, Microsoft utilities, CTLs and ClamAV. No installation or scan of this computer.'
  Write-Host 'Microsoft terms: https://learn.microsoft.com/en-us/sysinternals/license-terms'
  [void][io.directory]::CreateDirectory($tools)
  Read-TransferIndex $Source 'Package.csv' $tools
  $tasks=[ordered]@{
-  Release={& "$tools\Update-Kavosh.ps1" -Action Install -FreshCopy -OutputRoot $job | Out-Host}
-  ProcessExplorer={& "$tools\Update-Kavosh.ps1" -Action ProcessExplorer | Out-Host}
-  MicrosoftTools={& "$tools\ScannerTools.ps1" -Action Prepare}
-  TrustLists={& "$tools\TrustTools.ps1" -Action Prepare}
-  ClamAV={& "$tools\Update-Kavosh.ps1" -Action ClamAV}
+  Release={
+   $current=& "$tools\Update-Kavosh.ps1" -Action Check
+   if(!$current.SHA256 -or [version]$current.Available -lt [version]$current.Installed -or ($prior -and [version]$current.Available -lt [version]$prior.Version)){throw 'Missing release metadata or older version. Check GitHub.'}
+   if($cache -and $current.SHA256 -and $current.SHA256 -eq $prior.ReleaseSHA256 -and $current.Available -eq $prior.Version){
+    Read-TransferIndex $cache Package.csv "$job\KavoshSuite-$($current.Available)"
+    Write-Host "Current suite $($current.Available) matches GitHub. Reusing verified files."
+    Write-RunEvent SKIP Release
+   }else{
+    & "$tools\Update-Kavosh.ps1" -Action Install -FreshCopy -OutputRoot $job -ExpectedSha256 $current.SHA256 | Out-Host
+   }
+   $markers['Suite']=$current.SHA256
+  }
+  ProcessExplorer={Sync-MicrosoftFiles $tools $cache $prior $markers -Explorer}
+  MicrosoftTools={Sync-MicrosoftFiles $tools $cache $prior $markers}
+  TrustLists={
+   try{& "$tools\TrustTools.ps1" -Action Prepare}
+   finally{
+    foreach($log in Get-ChildItem -LiteralPath "$tools\Optional\Trust" -File -Filter '*.log' -ErrorAction SilentlyContinue){
+     $folder=New-LogFolder $Source Trust
+     [io.file]::Copy($log.FullName,"$folder\$($log.Name)",$false)
+    }
+   }
+  }
+  ClamAV={& "$tools\Prepare-Offline.ps1" -SuitePreparation -ReuseFrom $cache}
  }
  $failed=@()
  $i=0
@@ -168,12 +323,32 @@ function New-FieldKit($Source){
    Write-Warning "$step failed. $($_.Exception.Message)"
   }
  }
- if($failed.Count){throw "Incomplete downloads: $($failed -join ', '). No Ready folder issued. Check connectivity, clock, disk space and vendor limits. Previous kits remain available."}
+ if($failed.Count){throw "Incomplete downloads: $($failed -join ', '). Freshness not confirmed. No new kit issued. Check connectivity, clock, disk space and vendor limits. Previous kits remain available."}
  $packages=@(Get-ChildItem -LiteralPath $job -Directory -Filter 'KavoshSuite-*')
  if($packages.Count -ne 1){throw 'Expected one verified release folder.'}
  Write-Host '[6/6] Validating and assembling a private offline kit...'
  Write-RunEvent START Assemble
- Complete-FieldKit $packages[0].FullName $tools $job
+ Complete-FieldKit $packages[0].FullName $tools $job $markers $markers.Suite
+ Publish-PortableFolder $Source $job -Fresh
+ if(Test-Path -LiteralPath "$job\Ready\Field.csv"){
+  # Only discard generated staging files after promotion. Never touch imported or previous kits.
+  try{
+   $staged="$job\Ready"
+   Assert-PortableRoot $staged
+   $expected=[io.file]::ReadAllText("$job\Approval\Kavosh-Approval.txt")
+   if((Get-FileHash -LiteralPath "$staged\Field.csv").Hash -ne $expected -or (Get-FileHash -LiteralPath "$Source\Ready\Field.csv").Hash -ne $expected){throw 'Changed staging manifest.'}
+   $entries=@(Import-Csv -LiteralPath "$staged\Field.csv")
+   foreach($entry in $entries){
+    Test-FieldPath $entry.Path
+    $path=[io.path]::GetFullPath("$staged\$($entry.Path)")
+    if(!$path.StartsWith("$staged\",[StringComparison]::OrdinalIgnoreCase)){throw 'Invalid staging path.'}
+    Assert-PortableRoot ([io.path]::GetDirectoryName($path))
+    if((Get-Item -LiteralPath $path -Force).Attributes -band [io.fileattributes]::ReparsePoint){throw 'Linked staging file.'}
+    [io.file]::Delete($path)
+   }
+   [io.file]::Delete("$staged\Field.csv")
+  }catch{Write-Warning 'Some temporary staging files remain in the local profile.'}
+ }
  Write-RunEvent DONE Assemble
 
 }
@@ -181,9 +356,16 @@ function Confirm-FieldKit($Source,[string]$ApprovalFile){
  $ErrorActionPreference='Stop'
  if(!(Test-Path -LiteralPath "$Source\Field.csv" -PathType Leaf)){throw 'Use Start Offline.cmd from the Ready folder created by Prepare Offline.cmd.'}
  $hash=(Get-FileHash -LiteralPath "$Source\Field.csv").Hash
+ $confirmed=$false
  $saved=Join-Path (Get-KavoshTrustFolder) "Field-$hash.txt"
  if(!$ApprovalFile -and (Test-Path -LiteralPath $saved -PathType Leaf)){$ApprovalFile=$saved}
  if(!$ApprovalFile){
+  Write-Host "Kit code: $(Get-FieldCode $hash)"
+  $answer=Read-Host 'Does this match the separate code from the trusted preparation PC? [Y = exact match / F = file / Enter = cancel]'
+  if($answer -eq 'Y'){$confirmed=$true}
+  elseif($answer -ne 'F'){throw 'Approval cancelled. No scan started.'}
+ }
+ if(!$ApprovalFile -and !$confirmed){
   Write-Host 'First use. Select Kavosh-Approval.txt received separately from the authorized preparation PC.'
   try{
    Add-Type -AssemblyName System.Windows.Forms
@@ -194,9 +376,11 @@ function Confirm-FieldKit($Source,[string]$ApprovalFile){
   }catch{Write-Host 'File picker unavailable.'}
   if(!$ApprovalFile){$ApprovalFile=Read-Host 'Path to the trusted approval file [Enter to cancel]'}
  }
+ if(!$confirmed){
  if(!$ApprovalFile){throw 'Approval cancelled. No scan started.'}
  $file=Get-Item -LiteralPath $ApprovalFile.Trim('"') -Force
  if($file.Length -gt 128 -or $file.FullName.StartsWith($Source.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase) -or [io.file]::ReadAllText($file.FullName).Trim() -ne $hash){throw 'Missing, misplaced or mismatched approval. Obtain the correct receipt separately.'}
+ }
  Write-Host 'Checking the approved kit before scanning...'
  Read-TransferIndex $Source 'Field.csv'
  $pin=(Import-Csv -LiteralPath "$Source\Field.csv"|Where-Object Path -eq 'Offline/Files.csv').SHA256
@@ -207,36 +391,54 @@ function Confirm-FieldKit($Source,[string]$ApprovalFile){
  if(!(Test-Path -LiteralPath $saved)){[io.file]::WriteAllText($saved,$hash)}
  return $pin
 }
-function Show-KavoshUpdates($Base){
+function Show-KavoshUpdates($Base,$Root=$Base){
  $ErrorActionPreference='Stop'
  while($true){
   Write-Host ''
   Write-Host 'Kavosh | Updates and offline tools' -ForegroundColor Cyan
-  Write-Host 'A  Prepare ALL portable tools and the latest suite in one local Ready folder'
-  Write-Host '1  Check / install a new suite copy      2  Refresh ClamAV'
+  Write-Host 'A  Prepare ALL portable tools and the latest suite inside this application folder'
+  Write-Host 'I  Import last finished local preparation without downloading'
+  Write-Host '1  Check / refresh the portable kit      2  Refresh ClamAV'
   Write-Host '3  Download Process Explorer            4  Update local Defender signatures'
   Write-Host '5  Show prerequisites                   6  Open Process Explorer'
   Write-Host '7  Download Microsoft scanners          8  Open Safety Scanner'
   Write-Host '9  VMware requirements                  C  Download trusted and disallowed lists'
   Write-Host 'R  Install optional RSAT locally        Z  Export CA-only ZIP'
   Write-Host 'B  Back to previous menu                Q  Leave updates'
-  $answer=Read-Host 'Choose A, 1-9, C, R or Z [Enter = Back]'
+  $answer=Read-Host 'Choose A, I, 1-9, C, R or Z [Enter = Back]'
   if(!$answer -or $answer -in 'B','Q'){return}
   try{
-   if($answer -notin 'A','1','2','3','4','5','6','7','8','9','C','R','Z'){Write-Host 'Invalid choice.';continue}
+   if($answer -notin 'A','I','1','2','3','4','5','6','7','8','9','C','R','Z'){Write-Host 'Invalid choice.';continue}
    if($answer -in '4','R' -and (Read-Host 'Change this computer using Windows servicing? [Y/N]') -ne 'Y'){continue}
    if($answer -in '2','3','7','C' -and (Test-Path -LiteralPath "$Base\Field.csv")){
     Write-Host 'This is a prepared kit. Use A on the preparation PC to create a fresh kit without changing the existing one.'
     continue
    }
+   if(Test-Path -LiteralPath "$Root\Ready\Field.csv"){
+    if($answer -in '2','3','7','C'){
+     Write-Host 'Checking the full kit to keep all components consistent.'
+     New-FieldKit $Root
+     continue
+    }
+    if($answer -in '5','6','8','Z'){
+     . "$Root\ImageAudit.ps1"
+     . "$Root\LogArchive.ps1"
+     $prepared=Get-LocalSuite "$Root\Ready"
+     [void](Confirm-FieldKit $prepared '')
+     if($answer -eq '5'){& "$prepared\Update-Kavosh.ps1" -Action ShowPrerequisites | Out-Host}
+     if($answer -eq '6'){& "$prepared\Update-Kavosh.ps1" -Action OpenProcessExplorer}
+     if($answer -eq '8'){& "$prepared\ScannerTools.ps1" -Action SafetyScanner}
+     if($answer -eq 'Z'){& "$prepared\Export-TrustKit.ps1"}
+     continue
+    }
+   }
    switch($answer){
-    'A' {New-FieldKit $Base}
+    'A' {New-FieldKit $Root}
+    'I' {Import-LocalKit $Root}
     '1' {
      $info=& "$Base\Update-Kavosh.ps1" -Action Check
      $info|Format-List|Out-Host
-     if($info.UpdateAvailable -and (Read-Host 'Install separately in the local Kits folder? [Y/N]') -eq 'Y'){
-      & "$Base\Update-Kavosh.ps1" -Action Install -OutputRoot (Get-LocalKavoshRoot) | Out-Host
-     }
+     if($info.UpdateAvailable -and (Read-Host 'Refresh the complete kit in this folder? [Y/N]') -eq 'Y'){New-FieldKit $Root}
     }
     '2' {& "$Base\Update-Kavosh.ps1" -Action ClamAV}
     '3' {& "$Base\Update-Kavosh.ps1" -Action ProcessExplorer | Out-Host}

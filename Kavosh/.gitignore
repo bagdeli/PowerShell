@@ -41,3 +41,10 @@ Audit-*.csv
 *.jsonl
 *.partial
 Kara-Logo-v4.svg
+Logs/
+Ready/
+Incoming-*/
+Kavosh-Previous-*/
+KavoshSuite-*/
+Kavosh-Offline-*/
+Approval/

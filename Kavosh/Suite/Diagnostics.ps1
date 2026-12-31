@@ -1,4 +1,5 @@
 ﻿$script:TraceSteps=@(
+ 'Refresh.procexp64.exe','Refresh.autorunsc64.exe','Refresh.msert.exe','Refresh.mpam-fe.exe'
  'Prepare','Offline','Release','ProcessExplorer','MicrosoftTools','TrustLists','ClamAV','Assemble','VerifyKit'
  'Check.Inventory','Check.Platform','Check.Trust','Check.Tools','CaseManifest','Trust.Download','Trust.Verify','Trust.Reference'
  'Trust.Root','Trust.CA','Trust.Disallowed','AuthRoot','Disallowed','Update.ProcessExplorer','UnknownFailure'
@@ -36,6 +37,15 @@
  'VMwareReport','Windows Update','Windows event channels','Windows identity and role','vCenter'
 )
 # Local support log. Never write exception text, arguments, console streams or evidence.
+function New-LogFolder($Root,[ValidateSet('Updates','Runs','Policy','Trust')]$Group){
+ for($p=Get-Item -LiteralPath $Root -Force;$p;$p=$p.Parent){
+  if($p.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Linked diagnostic path refused.'}
+ }
+ foreach($path in "$Root\Logs","$Root\Logs\$Group"){
+  if([io.directory]::CreateDirectory($path).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Linked log folder refused.'}
+ }
+ return $path
+}
 function Get-TraceFolder {
  $local=[Environment]::GetFolderPath('LocalApplicationData')
  if(!$local){throw 'Local user profile unavailable.'}
@@ -64,7 +74,7 @@ function Write-RunEvent($State,$Step,$Issue=$null,[long]$Ms=-1,[int]$Code=-999,[
    if($err -is [ComponentModel.Win32Exception]){$line+=" win32=$($err.NativeErrorCode)"}
   }
   if($Step -eq 'Run' -and $State -eq 'START'){
-   $line+=" | suite=4.2.0 ps=$($PSVersionTable.PSVersion) os=$([Environment]::OSVersion.Version) bits=$([IntPtr]::Size*8) started=$([Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().Ticks)"
+   $line+=" | suite=4.3.0 ps=$($PSVersionTable.PSVersion) os=$([Environment]::OSVersion.Version) bits=$([IntPtr]::Size*8) started=$([Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().Ticks)"
   }
   if($Step -eq 'Plan' -and $Profile -in 'Quick','Deep' -and $Mode -in 'Evidence','Quick','Deep' -and $Engine -in 'Auto','ClamAV','Both','Defender' -and $ImageScan -in 'Off','SignQuick','SignDeep','Quick','Deep'){
    $line+=" | profile=$Profile days=$([int]$Days) budgetMiB=$([int]$LogBudgetMB) overrides=$([bool]$ChannelHours) mode=$Mode engine=$Engine images=$ImageScan onlineUpdates=$([bool]$OnlineUpdates)"

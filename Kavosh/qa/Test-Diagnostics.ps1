@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-4.2.0"
+$root="$Build\KavoshSuite-4.3.0"
 $exe=(Get-Process -Id $PID).Path
 $count=0
 function Confirm-Trace($value,$label){if(!$value){throw "Trace failure $label"};$script:count++}
@@ -14,7 +14,7 @@ try{
  $first=$script:TraceFile
  $id=$env:KAVOSH_SUPPORT_RUN
  Confirm-Trace (Test-Path -LiteralPath $first) 'created'
- Confirm-Trace ((Get-Content $first -Raw) -match 'START \| Run .*suite=4.2.0') 'metadata'
+ Confirm-Trace ((Get-Content $first -Raw) -match 'START \| Run .*suite=4.3.0') 'metadata'
  $Profile='Quick';$Days=1;$LogBudgetMB=32;$Mode='Evidence';$Engine='Auto';$ImageScan='Off';$OnlineUpdates=$false
  $ChannelHours='CUSTOM-secret=9'
  Write-RunEvent INFO Plan
