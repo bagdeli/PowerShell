@@ -1,5 +1,5 @@
 ﻿#requires -Version 3.0
-# Prepared by Kavosh Etela'at Radin Parsian | KIRP 2.7.0
+# Prepared by Kavosh Etela'at Radin Parsian | KIRP 2.8.0
 [CmdletBinding()]
 param([Alias('Profile')][ValidateSet('Quick','Deep')][string]$CollectionProfile='Deep',
     [ValidateRange(16,32768)][int]$LogBudgetMB=512,
@@ -70,7 +70,7 @@ try {
   catch{throw ('Elevation cancelled or unavailable. Run from an elevated Windows PowerShell console. '+$_.Exception.Message)}
   exit $child.ExitCode
  }
- foreach($moduleName in 'Core','Maintenance','Inventory','Roles','Events','Scan','Report'){
+ foreach($moduleName in 'Core','Maintenance','Trust','Inventory','Roles','Events','Scan','Report'){
   if(!(Test-Path -LiteralPath "$base\Modules\$moduleName.ps1" -PathType Leaf)){throw "Missing module: $moduleName. Extract the entire package."}
  }
  foreach($asset in 'report.css','report.js','Kavosh.svg','ReportLanguage.ps1','fa.json'){
@@ -100,7 +100,7 @@ try {
  }
  [void](Get-LogSelections $ChannelHours ([datetime]::UtcNow))
  $archive=$null;$imageResult=$null
- $toolVersion='2.7.0'
+ $toolVersion='2.8.0'
  $machine=$env:COMPUTERNAME
  $started=[DateTime]::UtcNow
  $since=$started.AddDays(-$Days)
@@ -138,6 +138,13 @@ try {
  if($Mode -ne 'Evidence'){
   try{Invoke-StartupInventory}catch{Mark 'Autorunsc' PARTIAL 0 $_.Exception.Message}
  }
+ try{
+  . "$base\Modules\Trust.ps1"
+  $maintenance.Trust=Get-TrustReview "$base\Optional\Trust" "$root\04_Security"
+  $t=$maintenance.Trust
+  $coverage=if($t.Errors.Count -or @($t.Lists|Where-Object State -ne 'Match').Count){'PARTIAL'}else{'OK'}
+  Mark 'Trust lists' $coverage $t.Certificates.Count (($t.Lists.State + $t.Errors) -join ' | ')
+ }catch{Mark 'Trust lists' PARTIAL 0 $_.Exception.Message}
  try{Read-AccessReview}catch{Mark 'Access review' PARTIAL 0 $_.Exception.Message}
  try{Invoke-PatchCheck}catch{Mark 'Update assessment' PARTIAL 0 $_.Exception.Message}
  Log "Mode: $Mode | Engine preference: $Engine"

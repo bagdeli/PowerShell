@@ -11,10 +11,12 @@ echo 6. Open Microsoft Process Explorer for image signature review
 echo 7. Download Microsoft Safety Scanner, Defender intelligence and Autorunsc x64
 echo 8. Open Microsoft Safety Scanner after collection (can remove threats)
 echo 9. Check ESXi and vCenter prerequisites
+echo C. Download and verify Microsoft trusted and disallowed lists for offline use
 echo Q. Exit
-"%SystemRoot%\System32\choice.exe" /C 123456789Q /N /M "Choose [1-9/Q] "
-if errorlevel 11 goto failed
-if errorlevel 10 exit /b 0
+"%SystemRoot%\System32\choice.exe" /C 123456789CQ /N /M "Choose [1-9/C/Q] "
+if errorlevel 12 goto failed
+if errorlevel 11 exit /b 0
+if errorlevel 10 goto trust
 if errorlevel 9 goto vmcheck
 if errorlevel 8 (set "STEP=SafetyScanner" & goto tools)
 if errorlevel 7 (set "STEP=Prepare" & goto tools)
@@ -27,6 +29,12 @@ if errorlevel 2 exit /b 0
 if not errorlevel 1 exit /b 0
 :perform
 "%PS%" -NoLogo -NoProfile -File "%~dp0Update-Kavosh.ps1" -Action %TASK%
+if errorlevel 1 goto failed
+echo Press any key to continue . . .
+pause >nul
+exit /b 0
+:trust
+"%PS%" -NoLogo -NoProfile -File "%~dp0TrustTools.ps1" -Action Prepare
 if errorlevel 1 goto failed
 echo Press any key to continue . . .
 pause >nul

@@ -17,3 +17,5 @@ Microsoft Defender and any separately downloaded Microsoft utilities are governe
 Microsoft Autorunsc and Eula.txt are obtained from the [official Sysinternals download](https://learn.microsoft.com/en-us/sysinternals/downloads/autoruns). Microsoft Safety Scanner and security intelligence packages are downloaded separately from Microsoft. Review applicable licenses and OS support before use. Tools and definition files are excluded from the release.
 
 The VMware review uses a separately installed Windows OpenSSH Client and Broadcom PowerCLI. Neither is included. Check the [PowerCLI installation guide](https://developer.broadcom.com/powercli/installation-guide) and applicable license terms.
+
+Microsoft Windows CTLs, CAB, SST and certificate files are fetched locally by the operator through Windows certutil. They are excluded from the public source and release archives and are outside the Kavosh license. Follow [Microsoft deployment guidance](https://learn.microsoft.com/en-us/windows-server/identity/ad-cs/configure-trusted-roots-disallowed-certificates) for managed internal use.

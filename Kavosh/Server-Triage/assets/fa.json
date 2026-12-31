@@ -1,5 +1,12 @@
 {
   "columns": {
+    "LocalUtc": "تاریخ فهرست محلی",
+    "LocalEntries": "تعداد محلی",
+    "ReferenceUtc": "تاریخ مرجع",
+    "ReferenceEntries": "تعداد مرجع",
+    "LastSyncUtc": "آخرین همگام‌سازی",
+    "Thumbprint": "اثر انگشت",
+    "Expired": "منقضی",
     "SessionID": "شناسهٔ نشست یا عملیات",
     "Catalog": "دریافت از مایکروسافت",
     "OS": "سیستم عامل",
@@ -218,6 +225,16 @@
     "LastSavedUtc": "آخرین رکورد ذخیره‌شده (UTC)"
   },
   "states": {
+    "NoReference": "مرجع در دسترس نیست",
+    "NoCache": "کش در دسترس نیست",
+    "Behind": "محلی قدیمی‌تر",
+    "Newer": "محلی جدیدتر",
+    "Conflict": "تعارض محلی",
+    "BlockMatch": "تطبیق با مسدودها",
+    "LocalBlock": "مسدود محلی",
+    "Intermediate": "میانی",
+    "Listed": "در فهرست",
+    "Unlisted": "خارج از فهرست",
     "PASS": "موفق",
     "OK": "موفق",
     "WARN": "هشدار",

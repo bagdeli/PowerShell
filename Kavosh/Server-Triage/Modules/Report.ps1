@@ -1,4 +1,4 @@
-﻿# Kavosh Server Triage | KIRP 2.7.0
+﻿# Kavosh Server Triage | KIRP 2.8.0
 function EncodeHtml($value){[Net.WebUtility]::HtmlEncode([string]$value)}
 
 function Grid($Id,$Title,$Items,$Columns,$Hint,[switch]$Open){
@@ -201,6 +201,7 @@ $(New-ArchiveSummary $archive $imageResult)
  if($maintenance){
   $hint=Select-Caption 'Use the configured service first. Verify KB, OS, architecture, applicability and prerequisites before manual installation. Reboot when required, then repeat online with the KB numbers. An empty list cannot establish full coverage.' 'ابتدا از سرویس به‌روزرسانی سازمان استفاده کنید. پیش از نصب دستی، شمارهٔ KB، نسخه، معماری و پیش‌نیازها را تطبیق دهید. در صورت نیاز راه‌اندازی مجدد کنید و بررسی آنلاین را با شماره‌های KB تکرار کنید. فهرست خالی به معنی پوشش کامل نیست.'
   if($maintenance.Legacy){$hint+=Select-Caption ' Server 2012 / R2 standard ESU ended on 2026-10-13. Plan migration.' ' دورهٔ عادی ESU سرور ۲۰۱۲ و R2 در ۱۳ اکتبر ۲۰۲۶ پایان یافت. برای مهاجرت برنامه‌ریزی کنید.'}
+  Write-TrustTables $maintenance.Trust
   Grid 'update-state' $(Select-Caption 'Windows Update coverage' 'پوشش به‌روزرسانی ویندوز') ([pscustomobject]$maintenance) @('State','Source','CheckedUtc','OS','Build','Reboot','Detail') $hint -Open
   Grid 'updates' $(Select-Caption 'Applicable software updates' 'به‌روزرسانی‌های قابل اعمال') $maintenance.Pending @('Catalog','Title','Severity','Category','Optional','Hidden','Downloaded','LastRevisionUtc','Revision','UpdateID') $(Select-Caption 'KB links open the Microsoft Update Catalog. Optional and hidden items require review. The date describes metadata revision. A cached result may be stale.' 'پیوند KB کاتالوگ مایکروسافت را باز می‌کند. موارد اختیاری و پنهان را بررسی کنید. تاریخ مربوط به بازبینی اطلاعات بسته است. نتایج محلی ممکن است قدیمی باشند.') -Open
   Grid 'verification' $(Select-Caption 'Post-installation check' 'بررسی پس از نصب') $maintenance.Verification @('KB','Result','Offered','InstalledRecord') $(Select-Caption 'An update can disappear through supersedence or policy changes. Confirm installation independently.' 'جایگزینی بسته یا تغییر سیاست ممکن است باعث حذف آن از پیشنهادها شود. ثبت نصب را جداگانه بررسی کنید.') -Open
@@ -251,4 +252,16 @@ $(New-ArchiveSummary $archive $imageResult)
   if($file.Extension -in '.txt','.csv'){foreach($line in [IO.File]::ReadLines($file.FullName)){$txt.WriteLine($line)}}
  }
  }finally{$txt.Dispose()}
+}
+
+function Write-TrustTables($trust){
+ if(!$trust){return}
+ $notice=Select-Caption 'Compare signed list content with the offline snapshot. Check preparation time before drawing conclusions. A newer local list must be preserved.' 'محتوای فهرست‌ها با مرجع آفلاین مقایسه شده است. تاریخ آماده‌سازی را بررسی کنید. نسخهٔ جدیدتر محلی باید حفظ شود.'
+ if($trust.Errors.Count){$notice+=' '+($trust.Errors -join ' | ')}
+ Grid 'trust-lists' $(Select-Caption 'Windows certificate trust lists' 'فهرست‌های اعتماد ویندوز') $trust.Lists @('Source','State','LocalUtc','LocalEntries','ReferenceUtc','ReferenceEntries','PreparedUtc','LastSyncUtc') $notice -Open
+ Grid 'trust-policy' $(Select-Caption 'Trust update policy' 'سیاست به‌روزرسانی اعتماد') $trust.Settings @('Property','Value') $(Select-Caption 'DisableRootAutoUpdate = 1 or EnableDisallowedCertAutoUpdate = 0 can prevent refresh. Unset means no explicit value was read.' 'مقدار ۱ برای DisableRootAutoUpdate یا صفر برای EnableDisallowedCertAutoUpdate می‌تواند مانع به‌روزرسانی شود. Unset یعنی مقدار صریح خوانده نشده است.')
+ $hits=@($trust.Certificates|Where-Object {$_.State -in 'Conflict','BlockMatch'})
+ $cols=@('Source','State','Subject','Issuer','ExpiresUtc','Expired','Thumbprint','SHA256')
+ Grid 'trust-conflicts' $(Select-Caption 'Block matches to investigate' 'تطبیق‌های نیازمند بررسی با فهرست مسدود') $hits $cols $(Select-Caption "Local Disallowed and exact matches against the supplementary SST ($($trust.SstCount) certificates). Missing data limits coverage. CTL identifiers and SST certificates are different sets." "تطبیق دقیق با مخزن مسدود محلی و فایل تکمیلی SST با $($trust.SstCount) گواهی. دادهٔ ناقص پوشش بررسی را محدود می‌کند. شناسه‌های CTL و گواهی‌های SST دو مجموعهٔ متفاوت‌اند.") -Open
+ Grid 'trust-certs' $(Select-Caption 'Machine certificates' 'گواهی‌های رایانه') $trust.Certificates $cols $(Select-Caption 'Unlisted can include enterprise and Microsoft roots. Listing alone does not establish effective trust. No chain or live revocation checks.' 'ریشه‌های سازمانی و مایکروسافت ممکن است در فهرست نباشند. عضویت به تنهایی اعتماد مؤثر را ثابت نمی‌کند. زنجیره و ابطال آنلاین بررسی نشده‌اند.')
 }

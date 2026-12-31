@@ -1,4 +1,4 @@
-Kavosh Etela'at Radin Parsian | Kavosh Server Triage | KIRP 2.7.0 | Evidence handling record
+Kavosh Etela'at Radin Parsian | Kavosh Server Triage | KIRP 2.8.0 | Evidence handling record
 Complete outside the case directory. Use UTC and record any clock discrepancy.
 
 Incident / evidence ID:

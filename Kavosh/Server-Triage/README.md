@@ -1,9 +1,11 @@
-# Kavosh Server Triage | KIRP 2.7.0
+# Kavosh Server Triage | KIRP 2.8.0
 Kavosh Etela'at Radin Parsian • Treat collected evidence as confidential.
 
 برای ثبت شواهد سرور، ابتدا بخش [پیش از اجرا](#before-running) را بخوانید. حالت پیش‌فرض فقط شواهد را جمع‌آوری می‌کند. برای تحلیل پروندهٔ موجود به [راهنمای تحلیل](AGENTS.md) مراجعه کنید.
 
 برای بررسی ESXi و vCenter روی رایانهٔ مدیریتی، `Start VMware Review.cmd` را باز کنید. راهنمای این بخش در پایان همین سند است.
+
+برای [بررسی آفلاین اعتماد ویندوز](#offline-ctl) از `Start CA Review.cmd` استفاده کنید.
 
 ## بررسی سازگاری پیش از اجرا
 
@@ -222,3 +224,20 @@ Sources include [Windows Update search](https://learn.microsoft.com/en-us/window
 Review one authorized ESXi host over SSH and/or one vCenter through the PowerCLI HTTPS API. The launcher prefers a standard PowerShell 7 installation. It uses Windows PowerShell when that installation is absent. Use the supported PowerCLI host for vCenter. Source record references are local ESXi.txt line numbers or vCenter event keys. Task creation and completion may be separate rows. Review the event chain and original context before attribution.
 
 [Microsoft OpenSSH Client](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse) · [PowerCLI installation](https://developer.broadcom.com/powercli/installation-guide) · [Get-VIEvent](https://developer.broadcom.com/powercli/latest/vmware.vimautomation.core/commands/get-vievent) · [Broadcom ESXi shell auditing](https://knowledge.broadcom.com/external/article/321910/auditing-esxi-shell-logins-and-commands.html)
+
+<a id="offline-ctl"></a>
+## بررسی آفلاین اعتماد ویندوز
+
+۱. روی رایانهٔ متصل و مورد اعتماد در Update.cmd گزینهٔ C را انتخاب کنید. معادل آن `Windows PowerShell 5.1` و دستور `.\TrustTools.ps1 -Action Prepare` است. این گزینه با certutil ویندوز فهرست‌ها را از Windows Update می‌گیرد و هر دو CAB را بررسی می‌کند. خروجی و لاگ‌های آماده‌سازی در Optional\Trust قرار می‌گیرند. فقط پوشهٔ تاریخ‌دار کامل جدید همراه برنامه لازم است. پوشه‌های pending آماده نیستند. دریافت را پیش از هر مأموریت تکرار کنید.
+
+۲. برنامه و پوشهٔ تاریخ‌دار را با رسانهٔ کنترل‌شده به دیسک محلی انتقال دهید. Start CA Review.cmd روی کلاینت و سرور با PowerShell 5.1 یا جدیدتر، بدون دریافت اینترنتی، حساب مدیر یا تغییر مخزن اجرا می‌شود. در جمع‌آوری اصلی سرور همین بررسی خودکار است. به‌روز بودن نسبت به زمان دریافت سنجیده می‌شود. مهلت ۳۰ روزه هشدار عملیاتی کاوش است. تاریخ انتشار خود فهرست ممکن است قدیمی‌تر باشد.
+
+۳. مسیر خروجی روی صفحه چاپ می‌شود. در اجرای مستقل، Trust.en.html و Trust.fa.html و Trust.json در LocalAppData\Kavosh\TrustReports قرار دارند. در پروندهٔ سرور، جداول در هر دو گزارش و جزئیات در 04_Security هستند. کد خروج ۲ در بررسی مستقل یعنی پوشش ناقص است. نبود مرجع مانع ثبت موجودی نمی‌شود. مرجع آسیب‌دیده را از رایانهٔ متصل جایگزین کنید. اصالت رسانه مهم است. فایل هش کنار داده‌ها تنها برای تشخیص خرابی است. خود CTLها با امضا و اثر انگشت صادرکنندهٔ Microsoft Certificate List CA 2024 بررسی می‌شوند. تغییر صادرکننده به بازبینی و نسخهٔ جدید کاوش نیاز دارد.
+
+### به‌روزرسانی با تأیید مدیر
+
+برای سیستم مستقل، بعد از مرور گزارش و با مجوز تغییر، PowerShell 64 بیتی مدیر را در پوشهٔ برنامه باز کنید و `.\TrustTools.ps1 -Action Configure` را اجرا کنید. پس از تأیید CONFIGURE یک کپی ثابت در Program Files ساخته و RootDirUrl به آدرس محلی آن تنظیم می‌شود. این کار منبع به‌روزرسانی آینده را تغییر می‌دهد. برای دریافت نسخه‌های بعدی Prepare و انتقال و Configure را تکرار کنید. وضعیت پیشین در Source.json ثبت می‌شود. دستور `.\TrustTools.ps1 -Action Restore` و تأیید RESTORE منبع پیش‌فرض ویندوز را بازمی‌گرداند و ممکن است ارتباط اینترنتی را فعال کند. کش قبلی و پوشه‌های کپی‌شده باقی می‌مانند. این دستور نسخهٔ قدیمی فهرست را بازنمی‌گرداند.
+
+برای دامنه، مدیر دامنه بستهٔ کنترل‌شده را در مسیر محلی ثابت با حق نوشتن محدود به مدیران روی هر مقصد قرار دهد. طبق [راهنمای مایکروسافت](https://learn.microsoft.com/en-us/windows-server/identity/ad-cs/configure-trusted-roots-disallowed-certificates) در سیاست Windows AutoUpdate Settings مقدار RootDirURL را به FILE URL همان پوشه، برای نمونه file:///C:/WindowsCTL، هدایت کند. ابتدا در OU آزمایشی بررسی شود. سیاست قبلی و مسیر را برای بازگشت نگه دارید. بدون مجوز، سیاست سازمان را تغییر ندهید. پس از پردازش ویندوز دوباره گزارش بگیرید. تنظیم مسیر به تنهایی نصب را تأیید نمی‌کند. گواهی‌ها را دسته‌جمعی به Root وارد نکنید.
+
+این مسیر آفلاین برای فهرست‌های اعتماد است. برای وصله‌ها در حالت آفلاین فقط کش محلی قابل بررسی است. ابزارهای اختیاری، ارتباط داخلی VMware و سرویس‌های خود ویندوز نیازهای جداگانه دارند.
