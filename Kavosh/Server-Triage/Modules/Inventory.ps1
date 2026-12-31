@@ -62,7 +62,8 @@ if($OfflineOnly){Mark '04_Security/ComputerGPO' SKIP 0 'Offline mode uses local 
 else{Native '04_Security/ComputerGPO' 'gpresult.exe' @('/scope','computer','/z')}
 Snapshot '04_Security/Firewall' {$script:fw=@(Get-NetFirewallProfile -PolicyStore ActiveStore | Select-Object Name,Enabled,DefaultInboundAction,DefaultOutboundAction,LogBlocked,LogAllowed,LogFileName);$fw}
 Native '04_Security/FirewallRules' 'netsh.exe' @('advfirewall','firewall','show','rule','name=all','verbose')
-Snapshot '04_Security/Defender' {$script:def=Get-MpComputerStatus | Select-Object AMProductVersion,AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion,AntivirusSignatureLastUpdated,IsTamperProtected,FullScanEndTime,QuickScanEndTime;$def}
+Snapshot '04_Security/Defender' {$script:def=Get-MpComputerStatus | Select-Object AMRunningMode,AMProductVersion,AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion,AntivirusSignatureLastUpdated,IsTamperProtected,FullScanEndTime,QuickScanEndTime;$def}
+Snapshot '04_Security/Endpoint' {Get-EndpointEvidence $apps $services $def}
 Snapshot '04_Security/MicrosoftScannerLogs' {
  foreach($name in 'msert.log','mrt.log'){
   $tool=if($name -eq 'msert.log'){'Microsoft Safety Scanner'}else{'Malicious Software Removal Tool'}

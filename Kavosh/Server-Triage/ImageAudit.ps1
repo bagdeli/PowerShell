@@ -98,13 +98,14 @@ function Get-ProcessFiles([string]$Depth) {
                         if($node.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Linked path skipped.'}
                         if($node.PSIsContainer){$node=$node.Parent}else{$node=$node.Directory}
                     }
-                    $known[$file]=@{Hash=Get-LogFileHash $file;Error=''}
+                    $fileInfo=[io.fileinfo]::new($file)
+                    $known[$file]=@{Hash=Get-LogFileHash $file;Error='';Size=$fileInfo.Length;Modified=$fileInfo.LastWriteTimeUtc.ToString('o')}
                 }catch{$known[$file]=@{Hash='';Error=$_.Exception.Message}}
             }
             if($file){$problem=$known[$file].Error}
             [pscustomobject][ordered]@{
                 ProcessID=$task.ProcessId;Process=$task.Name;StartUTC=$(if($task.CreationDate){$task.CreationDate.ToUniversalTime().ToString('o')})
-                Type=$candidate.Kind;Path=$file;SHA256=$(if($file){$known[$file].Hash})
+                Type=$candidate.Kind;Path=$file;Bytes=$(if($file){$known[$file].Size});ModifiedUTC=$(if($file){$known[$file].Modified});SHA256=$(if($file){$known[$file].Hash})
                 Result=$(if($problem){'Unavailable'}else{'Unconfirmed'});Detail=$problem
             }
         }

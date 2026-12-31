@@ -15,7 +15,7 @@ $common=@('Test-KavoshArchive.ps1','LogArchive.ps1','ImageAudit.ps1','Prepare-Of
 $packages=[ordered]@{
  'Server-Triage'=$common+@(
    'TrustTools.ps1','Start CA Review.cmd','Modules/Trust.ps1','Review-VMware.ps1','Start VMware Review.cmd','Modules/VMware.ps1','examples/Example-VMware.html','examples/Example-VMware.fa.html','ScannerTools.ps1','Case-Record.txt','Start Server Triage.cmd','Run.cmd','assets/Kavosh.svg','assets/ReportLanguage.ps1','assets/fa.json','assets/report.css','assets/report.js','examples/Example-Report.html','examples/Example-Report.fa.html','Collect.ps1','Verify.ps1',
-   'Modules/Core.ps1','Modules/Maintenance.ps1','Modules/Events.ps1','Modules/Inventory.ps1','Modules/Report.ps1','Modules/Roles.ps1','Modules/Scan.ps1')
+   'Modules/Core.ps1','Modules/Posture.ps1','Modules/Maintenance.ps1','Modules/Events.ps1','Modules/Inventory.ps1','Modules/Report.ps1','Modules/Roles.ps1','Modules/Scan.ps1')
  'Domain-Doctor'=$common+@(
    'Check Membership.cmd','Report Only.cmd','Start Domain Doctor.cmd','Start GPO Doctor.cmd','Invoke-KavoshDomainDoctor.ps1','Invoke-KavoshGpoDoctor.ps1',
    'assets/Kavosh.svg','assets/ReportLanguage.ps1','assets/fa.json','assets/report.css','assets/report.js',
@@ -43,7 +43,7 @@ function Copy-ApprovedFile([string]$Path) {
 foreach($file in 'Invoke-DhcpMigration.ps1','ReportFolder.ps1','State.ps1','Transfer.ps1','Start DHCP.cmd','README.md','AGENTS.md','Tool.json','LICENSE','Kavosh.svg'){
  Copy-ApprovedFile "Suite/Migration/DHCP/$file"
 }
-foreach($shared in 'Suite/Menu.ps1','Suite/DirectoryHealth.ps1','qa/Test-DirectoryHealth.ps1','qa/Test-Progress.ps1','Suite/PatchOps.ps1','Suite/Dashboard.ps1','qa/Test-Planning.ps1','qa/Test-Dhcp.ps1','README.md','AGENTS.md','LICENSE','.gitignore','.gitattributes','qa/Build-Release.ps1','qa/Test-Accuracy.ps1','qa/Test-Release.ps1','qa/Test-Collector.ps1','qa/Test-Archive.ps1','qa/Test-Trust.ps1','qa/Build-Suite.ps1','qa/Test-Suite.ps1','Suite/Invoke-Kavosh.ps1','Suite/Start Kavosh.cmd','Suite/Suite.ps1','Suite/Tool.json','Suite/README.md','Suite/AGENTS.md','Suite/Update.cmd','Suite/Portable.ps1','Suite/Prepare Offline.cmd','Suite/Start Offline.cmd','qa/Test-Portable.ps1','Suite/Diagnostics.ps1','Suite/Show Status.cmd','Suite/Watch Scanners.cmd','qa/Test-Diagnostics.ps1','qa/Test-Policy.ps1','Suite/Export-TrustKit.ps1','qa/Test-VMware.ps1'){
+foreach($shared in 'Suite/Menu.ps1','Suite/DirectoryHealth.ps1','qa/Test-DirectoryHealth.ps1','qa/Test-Progress.ps1','qa/Test-Posture.ps1','Suite/PatchOps.ps1','Suite/Dashboard.ps1','qa/Test-Planning.ps1','qa/Test-Dhcp.ps1','README.md','AGENTS.md','LICENSE','.gitignore','.gitattributes','qa/Build-Release.ps1','qa/Test-Accuracy.ps1','qa/Test-Release.ps1','qa/Test-Collector.ps1','qa/Test-Archive.ps1','qa/Test-Trust.ps1','qa/Build-Suite.ps1','qa/Test-Suite.ps1','Suite/Invoke-Kavosh.ps1','Suite/Start Kavosh.cmd','Suite/Suite.ps1','Suite/Tool.json','Suite/README.md','Suite/AGENTS.md','Suite/Update.cmd','Suite/Portable.ps1','Suite/Prepare Offline.cmd','Suite/Start Offline.cmd','qa/Test-Portable.ps1','Suite/Diagnostics.ps1','Suite/Show Status.cmd','Suite/Watch Scanners.cmd','qa/Test-Diagnostics.ps1','qa/Test-Policy.ps1','Suite/Export-TrustKit.ps1','qa/Test-VMware.ps1'){
     Copy-ApprovedFile $shared
 }
 if((Get-FileHash "$root\Server-Triage\Update-Kavosh.ps1").Hash -ne (Get-FileHash "$root\Domain-Doctor\Update-Kavosh.ps1").Hash){

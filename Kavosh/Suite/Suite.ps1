@@ -180,12 +180,14 @@ function Read-CaseEvidence($Folder,$summary){
   }
   $scanRows+=[pscustomobject]@{Engine=$run.Engine;State=$run.State;Seconds=$run.Seconds;Scanned=$scanned;Infected=$infected;Result=$run.Result}
  }
- $gaps=@();$images=@()
+ $gaps=@();$images=@();$imageRows=@()
  try{
   if([io.file]::Exists("$root\Coverage.csv")){$gaps=@(Import-Csv -LiteralPath "$root\Coverage.csv" -Encoding UTF8|Where-Object State -in 'ERROR','PARTIAL')}
-  if([io.file]::Exists("$root\09_Scan\Images\ProcessImages.csv")){$images=@(Import-Csv -LiteralPath "$root\09_Scan\Images\ProcessImages.csv" -Encoding UTF8|Where-Object Result -ne 'No detection reported'|Select-Object -First 100)}
+  if([io.file]::Exists("$root\09_Scan\Images\ProcessImages.csv")){
+   $imageRows=@(Import-Csv -LiteralPath "$root\09_Scan\Images\ProcessImages.csv" -Encoding UTF8|Select-Object -First 250)
+   $images=@(Import-Csv -LiteralPath "$root\09_Scan\Images\ProcessImages.csv" -Encoding UTF8|Where-Object Result -ne 'No detection reported'|Select-Object -First 100)}
  }catch{$warnings+='Coverage / Images'}
- [pscustomobject]@{Rows=$buckets;Totals=$counts;Detections=$matchesFound;ScannerWarnings=$scannerWarnings;Scans=$scanRows;Gaps=$gaps;Images=$images;Warnings=$warnings;Summary=$summary}
+ [pscustomobject]@{Rows=$buckets;Totals=$counts;Detections=$matchesFound;ScannerWarnings=$scannerWarnings;Scans=$scanRows;Gaps=$gaps;Images=$images;ImageRows=$imageRows;Warnings=$warnings;Summary=$summary}
 }
 function Format-CaseEvidence($Evidence,[bool]$Fa){
  function lang($en,$local){if($Fa){$local}else{$en}}
@@ -218,7 +220,7 @@ function Format-CaseEvidence($Evidence,[bool]$Fa){
   }
   '</tbody></table></div></details>'
  }
- $names=@{Name='نام';StartMode='حالت شروع';Tool='ابزار';ModifiedUTC='زمان تغییر UTC';Title='نام وصله';Operation='عملیات';HotFixRecord='تطبیق با HotFix';Severity='شدت';Decision='تصمیم';SupersedesKB='جایگزین';IncludesKB='شامل';InstalledOn='تاریخ نصب';InstalledBy='نصب توسط';Description='شرح';Area='حوزه';Property='ویژگی';Value='مقدار';Account='حساب';Actor='عامل ثبت‌شده';Object='موضوع یا مسیر';Source='منبع';Type='نوع ورود';Reason='وضعیت و زیرکد';Session='نشست';Event='رخداد / رکورد';Action='عملیات';Channel='کانال';Auth='احراز هویت';Engine='اسکنر';State='وضعیت';Seconds='ثانیه';Scanned='فایل اسکن‌شده';Infected='گزارش آلودگی';Result='نتیجه';Signature='نام شناسایی';File='فایل';Log='لاگ';Detail='جزئیات';Process='پردازش';ProcessID='شناسه';Path='مسیر';Records='رکورد';FirstSavedUtc='اولین رکورد ذخیره‌شده';LastSavedUtc='آخرین رکورد ذخیره‌شده';Count='تعداد';Rule='نشانه';LatestUtc='آخرین زمان';UTC='زمان UTC'}
+ $names=@{Product='محصول';Version='نسخه';Service='سرویس';RealTime='حفاظت بلادرنگ';Definitions='نسخهٔ امضا';AgeHours='سن امضا به ساعت';Health='وضعیت محصول';Evidence='شاهد';CapacityMiB='سقف تنظیم‌شده MiB';FileMiB='اندازه فایل MiB';AvailableRecords='رکوردهای منبع';RetentionMode='نگهداری';Enabled='فعال';StartUTC='شروع UTC';Bytes='بایت';Name='نام';StartMode='حالت شروع';Tool='ابزار';ModifiedUTC='زمان تغییر UTC';Title='نام وصله';Operation='عملیات';HotFixRecord='تطبیق با HotFix';Severity='شدت';Decision='تصمیم';SupersedesKB='جایگزین';IncludesKB='شامل';InstalledOn='تاریخ نصب';InstalledBy='نصب توسط';Description='شرح';Area='حوزه';Property='ویژگی';Value='مقدار';Account='حساب';Actor='عامل ثبت‌شده';Object='موضوع یا مسیر';Source='منبع';Type='نوع ورود';Reason='وضعیت و زیرکد';Session='نشست';Event='رخداد / رکورد';Action='عملیات';Channel='کانال';Auth='احراز هویت';Engine='اسکنر';State='وضعیت';Seconds='ثانیه';Scanned='فایل اسکن‌شده';Infected='گزارش آلودگی';Result='نتیجه';Signature='نام شناسایی';File='فایل';Log='لاگ';Detail='جزئیات';Process='پردازش';ProcessID='شناسه';Path='مسیر';Records='رکورد';FirstSavedUtc='اولین رکورد ذخیره‌شده';LastSavedUtc='آخرین رکورد ذخیره‌شده';Count='تعداد';Rule='نشانه';LatestUtc='آخرین زمان';UTC='زمان UTC'}
  $s=$Evidence.Summary
  "<section class='investigation'><h2>$(lang 'Forensic evidence' 'شواهد فارنزیک')</h2>"
  if($Evidence.Warnings.Count){"<p class='Review'>$(lang 'Unreadable sources' 'منابع خوانده‌نشده') $(safe ($Evidence.Warnings -join ', '))</p>"}
@@ -228,6 +230,8 @@ function Format-CaseEvidence($Evidence,[bool]$Fa){
  block (lang 'Scanner warnings · first 100' 'هشدارهای اسکنر · ۱۰۰ مورد نخست') $Evidence.ScannerWarnings 'Log Detail'
  if($s.ImageScan){"<p>$(lang 'Process images · targets / detections / unconfirmed associations' 'تصاویر پردازش · هدف‌ها / شناسایی‌ها / ارتباط‌های تأییدنشده') <bdi>$(safe $s.ImageScan.Targets) / $(safe $s.ImageScan.Detections) / $(safe $s.ImageScan.Unconfirmed)</bdi></p>"}
  block (lang 'Image exceptions · up to 100' 'استثناهای بررسی پردازش · حداکثر ۱۰۰ مورد') $Evidence.Images 'Process ProcessID Result Path Detail'
+ block (lang 'Image evidence · first 250 associations' 'شواهد فایل پردازش‌ها · ۲۵۰ ارتباط نخست') $Evidence.ImageRows 'Process ProcessID Type StartUTC Path Bytes ModifiedUTC SHA256 Result'
+ if($s.ImageScan){"<p>$(lang 'A shared image may have many PIDs. Missing paths remain unverified. See ProcessImages.csv for all associations. Disk scans do not verify process memory.' 'هر فایل ممکن است با چند شناسه پردازش مرتبط باشد. مسیرهای ناخوانا تأیید نشده‌اند. تمام ارتباط‌ها در ProcessImages.csv ثبت شده‌اند. اسکن فایل وضعیت حافظه را تأیید نمی‌کند.')</p>"}
  block (lang 'Incomplete checks' 'بررسی‌های ناقص') $Evidence.Gaps 'Source State Detail'
  block (lang 'Security signals' 'نشانه‌های امنیتی') $s.Indicators 'Rule Count Channel EventID RecordID LatestUtc'
  $p=$s.ProtectionEvidence;$m=$s.Maintenance
@@ -237,9 +241,16 @@ function Format-CaseEvidence($Evidence,[bool]$Fa){
  $service=if($win){$win.State}else{lang 'Unknown' 'نامشخص'}
  $defRuns=@($s.ScannerRuns|Where-Object Engine -eq Defender)
  $defStatus=if($defRuns.Count){$defRuns.Count}else{lang 'No recorded run' 'اجرایی ثبت نشده'}
+ $other=@($p.Endpoint|Where-Object {$_.Vendor -and $_.Vendor -ne 'Microsoft'})
+ if($other.Count){
+  "<p><strong>$(safe (($other.Product|Sort-Object -Unique) -join ', '))</strong> · $(lang 'Third-party product evidence. Check the designated primary antivirus, Defender mode and management policy together.' 'محصول امنیتی دیگر مشاهده شد. آنتی‌ویروس اصلی، حالت Defender و سیاست مدیریتی را در کنار هم بررسی کنید.')</p>"
+ }
+ block (lang 'Endpoint products and real-time evidence' 'محصولات امنیتی و شواهد حفاظت بلادرنگ') $p.Endpoint 'Product Version Service State RealTime Definitions AgeHours Health VendorFirewall ServerFileAV Evidence' -1 $true
+ if($p.Endpoint.Count){"<p>$(lang 'Registration or service state alone cannot confirm protection. Signature age is based on the local timestamp. Check the vendor console when unknown.' 'اجرای سرویس یا ثبت محصول به تنهایی حفاظت را تأیید نمی‌کند. عمر امضا بر اساس زمان محلی است. در وضعیت نامشخص کنسول سازنده را بررسی کنید.')</p>"}
  "<h2 id='protection'>$(lang 'Microsoft antimalware' 'ضدبدافزار مایکروسافت')</h2>"
  "<dl><div><dt>WinDefend</dt><dd>$(safe $service)</dd></div><div><dt>$(lang 'Defender scans in this run' 'اسکن Defender در این اجرا')</dt><dd>$defStatus</dd></div><div><dt>$(lang 'Defender event records' 'رخدادهای ثبت‌شدهٔ Defender')</dt><dd>$(safe ($s.Archive.Entries|Where-Object Channel -eq 'Microsoft-Windows-Windows Defender/Operational').Records)</dd></div></dl>"
- if(!$p.Defender.Count -or $service -eq 'Stopped'){"<p class='alert'>$(lang 'Protection status requires verification. Missing detections cannot establish a clean system.' 'وضعیت حفاظت نیاز به بررسی دارد. نبود رکورد تشخیص، پاک بودن سیستم را ثابت نمی‌کند.')</p>"}
+ if($other.Count -and (!$p.Defender.Count -or $service -eq 'Stopped')){"<p>$(lang 'Defender status alone cannot establish a protection gap when another product is present.' 'با وجود محصول دیگر، از وضعیت Defender به‌تنهایی نمی‌توان نبود حفاظت را نتیجه گرفت.')</p>"}
+ elseif(!$p.Defender.Count -or $service -eq 'Stopped'){"<p class='alert'>$(lang 'Protection status requires verification. Missing detections cannot establish a clean system.' 'وضعیت حفاظت نیاز به بررسی دارد. نبود رکورد تشخیص، پاک بودن سیستم را ثابت نمی‌کند.')</p>"}
  block (lang 'Protection services' 'سرویس‌های حفاظتی') $p.Services 'Name State StartMode' -1 $true
  block (lang 'Engine and protection' 'موتور و حفاظت') $p.Defender 'AMProductVersion AntivirusEnabled RealTimeProtectionEnabled IsTamperProtected' -1 $true
  block (lang 'Intelligence and last scans' 'نسخهٔ امضا و آخرین اسکن‌ها') $p.Defender 'AntivirusSignatureVersion SignatureUTC QuickScanUTC FullScanUTC' -1 $true
@@ -280,6 +291,7 @@ function Format-CaseEvidence($Evidence,[bool]$Fa){
   $items=@($Evidence.Rows[$k]|Sort-Object UTC -Descending|Select-Object -First 150)
   block (lang $a[1] $a[2]) $items $a[3] $Evidence.Totals[$k] ($k -in 'Failures','Interactive')
  }
+ block (lang 'Log capacity and retention' 'ظرفیت و نگهداری لاگ‌ها') $s.Archive.Entries 'Channel Enabled CapacityMiB FileMiB AvailableRecords RetentionMode HistoryHours'
  block (lang 'Log coverage by channel' 'پوشش هر کانال لاگ') $s.Archive.Entries 'Channel State Records FirstSavedUtc LastSavedUtc'
  block (lang 'Event totals' 'شمار رخدادها') $s.EventCounts 'Event Count'
  '</section>'
@@ -296,7 +308,7 @@ function Publish-SuiteCase($Base,$Folder,$Action,$Profile,$Days,$Budget,$HostCod
  $sec=$h.Archive.Entries|Where-Object Channel -eq Security|Select-Object -First 1
  $code=if(!@($parts|Where-Object Path).Count){1}elseif($parts.State -contains 'Review'){3}elseif($parts.Limited -contains $true){2}else{0}
  $m=[ordered]@{
-  SupportLog=([IO.Path]::GetFileName([string]$script:TraceFile));Product='KavoshSuite';Version='4.9.0';Case=(Split-Path $Folder -Leaf);Computer=$env:COMPUTERNAME
+  SupportLog=([IO.Path]::GetFileName([string]$script:TraceFile));Product='KavoshSuite';Version='5.0.0';Case=(Split-Path $Folder -Leaf);Computer=$env:COMPUTERNAME
   CompletedUtc=[datetime]::UtcNow.ToString('o');Action=$Action;Profile=$Profile;RequestedDays=$Days;BudgetMiBPerArchive=$Budget
   ActiveInterfaces=if($Forensic){[ordered]@{Before=$Before;After=$After}}else{$null}
   OfflineForensics=[bool]$Forensic
@@ -419,7 +431,7 @@ function Publish-SuiteCase($Base,$Folder,$Action,$Profile,$Days,$Budget,$HostCod
 body{background:#eff4f7;color:#19354a;font:16px/1.65 Tahoma,Arial;margin:auto;max-width:1080px;padding:4vw}header{background:#102e48;color:white;padding:2rem;border-radius:20px}img{background:white;border-radius:12px;padding:8px;vertical-align:middle;margin-inline-end:12px}section{margin:18px 0;padding:24px;background:white;border-radius:18px;border:1px solid #d5e0e7}h2{display:inline;margin-inline-end:18px}strong{color:#056052}.Incomplete,.Review{color:#a73521}.Partial{color:#8f5100}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}dl div{padding:14px;background:#f3f7fa;border-radius:12px}dt{font-size:14px}dd{font-size:21px;margin:0;font-weight:bold}a{display:inline-block;background:#08675f;color:white;padding:8px 18px;border-radius:8px;text-decoration:none}.trace{font-family:monospace}p,dd{overflow-wrap:anywhere}
 h2,summary{font-family:Tahoma,"Segoe UI",sans-serif;font-weight:800;line-height:1.65}h2{display:block;font-size:24px;margin:16px 0 12px;border-inline-start:5px solid #0c8279;padding-inline-start:12px}details{margin:15px 0;background:#fff;border:1px solid #cfdee6;border-radius:12px;min-width:0}summary{padding:14px 16px;cursor:pointer;background:#eaf3f7;color:#10334c;font-size:19px;border-radius:11px}summary bdi{display:inline-block;font:700 14px/1.8 Tahoma;color:white;background:#13695f;border-radius:12px;padding:1px 10px;margin-inline-start:8px;direction:ltr}.ledger{max-width:100%;max-height:490px;overflow:auto;border-radius:0 0 12px 12px}.ledger table{border-spacing:0;width:100%;text-align:start;font-size:14px;line-height:1.65;direction:inherit;font-variant-numeric:tabular-nums}.ledger th,.ledger td{text-align:start;vertical-align:top;padding:11px 14px;border-bottom:1px solid #d4e1e6;overflow-wrap:anywhere}.ledger th{position:sticky;top:0;z-index:2;background:#123752;color:white;white-space:nowrap;font-size:15px}.ledger td{min-width:115px}.ledger .time{min-width:226px}.ledger .long{min-width:265px}.ledger bdi{display:block;text-align:start}.ledger tr:nth-child(even){background:#f1f6fa}.ledger tr:hover{background:#daf3ee}.alert{background:#fff1df;border-inline-start:5px solid #bd4927;padding:15px;color:#852e11;font-weight:bold}section{min-width:0;max-width:100%;box-sizing:border-box}dl div{min-width:0}dt{font-weight:bold}dd{font-size:17px}a{margin-block:8px}@media(max-width:600px){section,header{padding:12px}h2{font-size:21px}summary{font-size:17px}dl{grid-template-columns:1fr}}@media print{.ledger{max-height:none;overflow:visible}.ledger table{table-layout:fixed;font-size:8pt}.ledger th,.ledger td{min-width:0!important;padding:3px;white-space:normal;position:static}.ledger tr{break-inside:avoid}}
 @media screen and (max-width:700px){.ledger table,.ledger tbody,.ledger tr{display:block}.ledger thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.ledger td,.ledger td.long,.ledger td.time{display:grid;grid-template-columns:34% minmax(0,1fr);gap:9px;min-width:0;padding:9px 12px}.ledger td:before{content:attr(data-label);font-weight:700;color:#19566a}.ledger tr{border-bottom:3px solid #8db7bd}}
-</style></head><body><header><img width="58" alt="Kavosh" src="data:image/svg+xml;base64,$logo"> Kavosh Windows Suite 4.9.0<h1>$title</h1>
+</style></head><body><header><img width="58" alt="Kavosh" src="data:image/svg+xml;base64,$logo"> Kavosh Windows Suite 5.0.0<h1>$title</h1>
 <p dir="ltr">$(esc $m.Computer) · $Profile · $Days $(tr 'days' 'روز') · $(esc $m.CompletedUtc)</p></header>
 $($body -join [Environment]::NewLine)<footer>$note</footer></body></html>
 "@

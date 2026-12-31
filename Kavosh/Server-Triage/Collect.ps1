@@ -152,6 +152,7 @@ try {
   [void][IO.Directory]::CreateDirectory((Join-Path $root $d))
  }
  . "$base\Modules\Core.ps1"
+ . "$base\Modules\Posture.ps1"
  . "$base\Modules\Maintenance.ps1"
  $maintenance=New-MaintenanceState
  $securityView=New-SecurityView

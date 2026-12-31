@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
-$root="$Build\KavoshSuite-4.9.0"
+$root="$Build\KavoshSuite-5.0.0"
 . "$root\Modules\Menu.ps1"
 . "$root\Migration\DHCP\Invoke-DhcpMigration.ps1"
 $count=0

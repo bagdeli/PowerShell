@@ -12,6 +12,7 @@ function Get-KavoshRoutes([ValidateSet('Home','Updates','Migration')]$Page){
    'PATCH MANAGEMENT|H|Health|Check servicing health and restart blockers|Local'
    'PATCH MANAGEMENT|K|Pack|Resolve request and download Microsoft packages|Online'
    'PATCH MANAGEMENT|V|VerifyPack|Verify patch pack against this host and request|Offline'
+   'COMPLIANCE|C|Compliance|AV, password and lockout policy - local or domain|Menu'
    'FORENSICS|0|Offline|Quick scan of last 24 hours (requires Ready kit)|Offline'
    'FORENSICS|F|Forensic|Forensics - choose days, logs and scanner depth|Offline'
    'SERVICE MIGRATION|M|Migration|Migrate DHCP - check, back up, restore and verify|Local'

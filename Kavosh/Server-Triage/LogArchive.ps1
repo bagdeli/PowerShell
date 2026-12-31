@@ -118,7 +118,7 @@ function Get-LogUtc([datetime]$Time){
 }
 function New-LogEntry([string]$Machine,[string]$Channel,[string]$Format){
     $row=[pscustomobject][ordered]@{
-        Host=$Machine;Channel=$Channel;Format=$Format;State='ERROR';Records=0
+        Host=$Machine;Channel=$Channel;Format=$Format;State='ERROR';Records=0;CapacityMiB=$null;FileMiB=$null;AvailableRecords=$null;RetentionMode='';Enabled=$null
         FromUtc=Get-LogUtc $script:LogStore.Since;ToUtc=Get-LogUtc $script:LogStore.Until
         SavedFromUtc='';FirstSavedUtc='';LastSavedUtc='';OldestAvailableUtc='';NewestAvailableUtc='';HistoryHours=$null;File='';Bytes=0;RawBytes=0;SHA256='';RawSHA256='';Detail=''
     }
@@ -200,6 +200,15 @@ function Save-LocalEventChannel($Session,[string]$Name,[scriptblock]$AfterExport
                 if($disabled){$row.State='SKIP';$row.Detail='Disabled channel with no readable metadata.';return}
             }
             throw
+        }
+        $row.AvailableRecords=$info.RecordCount
+        if($null -ne $info.FileSize){$row.FileMiB=[math]::Round($info.FileSize/1MB,3)}
+        if($Session -is [System.Diagnostics.Eventing.Reader.EventLogSession]){
+            try{
+                $config=[System.Diagnostics.Eventing.Reader.EventLogConfiguration]::new($Name)
+                try{$row.CapacityMiB=[math]::Round($config.MaximumSizeInBytes/1MB,3);$row.RetentionMode=[string]$config.LogMode;$row.Enabled=$config.IsEnabled}
+                finally{$config.Dispose()}
+            }catch{$row.RetentionMode='Unavailable'}
         }
         if($null -ne $info.RecordCount -and $info.RecordCount -eq 0){
             $row.State='EMPTY';$row.Detail='No retained records reported by Windows.';return

@@ -1,8 +1,8 @@
 ﻿#requires -Version 5.1
-# Kavosh Windows Suite 4.9.0
+# Kavosh Windows Suite 5.0.0
 [CmdletBinding()]
 param(
- [ValidateSet('Menu','Watch','ActiveDirectory','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration','Reports','Patches','Health','Pack','VerifyPack','Dashboard')][string]$Action='Menu',
+ [ValidateSet('Menu','Compliance','Watch','ActiveDirectory','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration','Reports','Patches','Health','Pack','VerifyPack','Dashboard')][string]$Action='Menu',
  [ValidateSet('Quick','Deep')][string]$Profile='Quick',
  [ValidateRange(1,365)][int]$Days,
  [ValidateRange(16,32768)][int]$LogBudgetMB=512,
@@ -11,7 +11,7 @@ param(
  [ValidateSet('Evidence','Quick','Deep')][string]$Mode='Evidence',
  [ValidateSet('Auto','Defender','ClamAV','Both')][string]$Engine='Auto',
  [string]$RequestFile,[string]$PackFolder,[string]$ApprovalFile,[switch]$Follow,[ValidatePattern('^\d{8}T\d{9}Z-[a-f0-9]{32}$')][string]$ResumeId,
- [switch]$UseCatalog,[switch]$ResumeMenu,[switch]$OnlineUpdates,
+ [switch]$IncludeDomain,[switch]$UseCatalog,[switch]$ResumeMenu,[switch]$OnlineUpdates,
  [ValidatePattern('^(KB)?[0-9]{4,10}(,(KB)?[0-9]{4,10})*$')][string]$VerifyKB
 )
 $ErrorActionPreference='Stop'
@@ -37,7 +37,7 @@ try{
  if($Action -eq 'Status'){Show-RunStatus -Follow:$Follow;exit 0}
  if($Follow){throw 'Use -Follow with -Action Status.'}
 $menu=$Action -eq 'Menu' -or $ResumeMenu
-Write-Host 'Kavosh Windows Suite 4.9.0' -ForegroundColor Cyan
+Write-Host 'Kavosh Windows Suite 5.0.0' -ForegroundColor Cyan
 . "$base\Modules\Menu.ps1"
 if($Action -eq 'Migration'){Show-ServiceMigration $base;exit 0}
 if($Action -eq 'Menu'){
@@ -61,6 +61,21 @@ Enter-RunStep $Action
 . "$base\Modules\Portable.ps1"
 . "$base\Modules\PatchOps.ps1"
 . "$base\Modules\Dashboard.ps1"
+if($Action -eq 'Compliance'){
+ Test-SuiteFiles $base -InventoryOnly
+ . "$base\Modules\Posture.ps1"
+ Write-Host 'Read-only screening. Local policy export needs administrator rights. No password values are collected.'
+ Write-Host 'Suggested thresholds only. Domain queries require Microsoft RSAT and authorized network access.'
+ if($menu){
+  do{$choice=Read-Host 'Q local Quick, D local Deep, G Deep + domain default and fine-grained policies, B back [Q]'}until($choice -in 'Q','D','G','B','')
+  if($choice -eq 'B'){$script:ExitStatus=0;exit 0}
+  $Profile=if($choice -in 'G','D'){'Deep'}else{'Quick'}
+  $IncludeDomain=$choice -eq 'G'
+ }
+ $reportPath=New-ReportFolder $base Compliance
+ $script:ExitStatus=Invoke-ComplianceReview $reportPath $Profile ([bool]$IncludeDomain)
+ exit $script:ExitStatus
+}
 if($Action -eq 'ActiveDirectory'){
  Assert-SuitePlatform (Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 15) $Action
  if(![Environment]::Is64BitProcess){throw 'Use a 64-bit console.'}
@@ -210,7 +225,7 @@ if($forensic){
  if($hasKit){
   Enter-RunStep VerifyKit
   $pin=Confirm-FieldKit $base $ApprovalFile
-  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.9.0 release.'}
+  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 5.0.0 release.'}
  }else{Read-TransferIndex $base Package.csv}
  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.7.0'){Write-Warning 'Older Ready kit. Extended forensic signals unavailable. Refresh with 9 on a connected PC.'}
  $Engine='ClamAV'
@@ -235,12 +250,13 @@ if($forensic){
 if($Action -eq 'Domain' -and ($Mode -ne 'Evidence' -or $OnlineUpdates -or $VerifyKB)){throw 'Use Combined or Host for antivirus or Windows Update options.'}
 [void](Get-LogSelections $ChannelHours ([datetime]::UtcNow))
 Write-RunEvent INFO Plan
+if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'5.0.0'){Write-Warning 'Older Ready engine. Refresh with 9 on a connected PC for endpoint and log capacity evidence.'}
 if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.8.0'){
  Write-Warning 'Older engine. Live scanner details and S/Y cancellation require a fresh 4.8.0 kit. Run 9 on the connected PC.'
 }
 Enter-RunStep CaseFolder
 if($Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.6.0'){
- Write-Warning 'Older kit. For replacement and bundle details run P from the 4.9.0 launcher or refresh the kit with 9.'
+ Write-Warning 'Older kit. For replacement and bundle details run P from the 5.0.0 launcher or refresh the kit with 9.'
 }
 $caseId=if($ResumeId){$ResumeId.Split('-')[-1]}else{[datetime]::UtcNow.ToString('yyyyMMddHHmmss')+[guid]::NewGuid().ToString('N').Substring(0,18)}
 $legacy=$Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.5.1'
