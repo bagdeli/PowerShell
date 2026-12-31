@@ -139,7 +139,8 @@ function Export-Report {
     try{$jsHash=[Convert]::ToBase64String($algo.ComputeHash([Text.Encoding]::UTF8.GetBytes($js)))}finally{$algo.Dispose()}
     $brand="<img src='data:image/svg+xml;base64,$logo' alt='Kavosh'>"
     . (Join-Path $assets 'ReportLanguage.ps1')
-    $translations=[IO.File]::ReadAllText((Join-Path $assets 'fa.json')) | ConvertFrom-Json
+    $languageFile=if(Test-Path -LiteralPath "$assets\domain-fa.json"){'domain-fa.json'}else{'fa.json'}
+    $translations=[IO.File]::ReadAllText((Join-Path $assets $languageFile)) | ConvertFrom-Json
     foreach($inPersian in $false,$true){
     $language=Select-Caption 'en' 'fa'
     $direction=Select-Caption 'ltr' 'rtl'

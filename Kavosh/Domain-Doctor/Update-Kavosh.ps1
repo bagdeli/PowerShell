@@ -65,7 +65,8 @@ function Expand-KavoshAsset($Archive,$Parent,$Id,$Asset) {
         }
     }finally{$zip.Dispose()}
     $path=Join-Path $Parent $folder
-    $required=if($Id -eq 'KIRP'){@('Collect.ps1','Verify.ps1','Modules/Scan.ps1','Prepare-Offline.ps1','Run.cmd','assets/Kavosh.svg','assets/report.js','assets/report.css')}
+    $required=if($Id -eq 'KavoshSuite'){@('Invoke-Kavosh.ps1','Start Kavosh.cmd','Modules/Suite.ps1','Modules/Trust.ps1','Collect.ps1','Invoke-KavoshDomainDoctor.ps1','lib/Report.ps1','Modules/Report.ps1','assets/domain-fa.json','assets/Kavosh.svg','assets/report.js','assets/report.css')}
+        elseif($Id -eq 'KIRP'){@('Collect.ps1','Verify.ps1','Modules/Scan.ps1','Prepare-Offline.ps1','Run.cmd','assets/Kavosh.svg','assets/report.js','assets/report.css')}
         else{@('Invoke-KavoshGpoDoctor.ps1','Invoke-KavoshDomainDoctor.ps1','lib/Report.ps1','assets/Kavosh.svg','Start Domain Doctor.cmd')}
     foreach($item in @('Tool.json','Package.csv','Test-KavoshArchive.ps1','LogArchive.ps1','ImageAudit.ps1','Prepare-Offline.ps1','assets/fa.json','assets/ReportLanguage.ps1','Test-KavoshReport.ps1','LICENSE','Update-Kavosh.ps1','AGENTS.md','README.md')+$required){
         if(-not $seen.ContainsKey($item)){throw "Missing package file: $item"}
@@ -137,11 +138,12 @@ function Save-KavoshProcessExplorer {
 function Get-ToolRequirements($Id) {
     $cmds=if($Id -eq 'KIRP'){@('Get-CimInstance','Get-WinEvent','Get-MpComputerStatus','Update-MpSignature')}
         else{@('Get-CimInstance','Get-WinEvent','gpresult.exe','nltest.exe','w32tm.exe','dcdiag.exe')}
+    if($Id -eq 'KavoshSuite'){$cmds+=@('Get-MpComputerStatus','Update-MpSignature','certutil.exe','expand.exe')}
     foreach($cmd in $cmds){
         $optional=$cmd -in 'dcdiag.exe','Update-MpSignature','Get-MpComputerStatus'
         [pscustomobject]@{Component=$cmd;Optional=$optional;Available=[bool](Get-Command $cmd -ErrorAction SilentlyContinue);Source='Windows servicing'}
     }
-    if($Id -in 'KIRP','DomainDoctor'){
+    if($Id -in 'KIRP','DomainDoctor','KavoshSuite'){
         [pscustomobject]@{Component='ClamAV kit inventory';Optional=$true;Available=(Test-Path -LiteralPath "$baseDir\Offline\Files.csv");Source='Cisco-Talos/clamav + FreshClam'}
     }
 }
@@ -169,7 +171,7 @@ function Install-KavoshRsat {
 
 if($env:OS -ne 'Windows_NT'){throw 'Windows is required.'}
 $tool=[IO.File]::ReadAllText("$baseDir\Tool.json") | ConvertFrom-Json
-if($tool.Id -cnotin 'KIRP','DomainDoctor' -or $tool.Version -cnotmatch '^\d+\.\d+\.\d+$'){throw 'Invalid local tool metadata.'}
+if($tool.Id -cnotin 'KIRP','DomainDoctor','KavoshSuite' -or $tool.Version -cnotmatch '^\d+\.\d+\.\d+$'){throw 'Invalid local tool metadata.'}
 if(($FreshCopy -or $OutputRoot) -and $Action -ne 'Install'){throw 'OutputRoot and FreshCopy apply to Install only.'}
 if($ExpectedSha256 -and $Action -notin 'Install','Check','ClamAV','ProcessExplorer'){throw 'Digest pin not supported for this action.'}
 switch($Action){
@@ -211,7 +213,7 @@ switch($Action){
         return
     }
     'Defender' {
-        if($tool.Id -ne 'KIRP'){throw 'Defender action applies to KIRP only.'}
+        if($tool.Id -notin 'KIRP','KavoshSuite'){throw 'Defender action applies to KIRP only.'}
         if($PSCmdlet.ShouldProcess('Microsoft Defender','Update signatures using configured sources')){
             Update-MpSignature -ErrorAction Stop
             Get-MpComputerStatus | Select-Object AntivirusSignatureVersion,AntivirusSignatureLastUpdated
@@ -219,7 +221,7 @@ switch($Action){
         return
     }
     'RSAT' {
-        if($tool.Id -ne 'DomainDoctor'){throw 'RSAT applies to Domain Doctor only.'}
+        if($tool.Id -notin 'DomainDoctor','KavoshSuite'){throw 'RSAT applies to Domain Doctor only.'}
         if($PSCmdlet.ShouldProcess('Local Windows servicing','Install optional AD DS administration tools')){Install-KavoshRsat}
         return
     }

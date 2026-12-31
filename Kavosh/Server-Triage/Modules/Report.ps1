@@ -107,7 +107,7 @@ function Publish([switch]$Simulated) {
  $securityReport=Get-SecuritySummary
  $summaryData=[ordered]@{
   Maintenance=$maintenance;Archive=$archive;ImageScan=$imageResult
-  Tool='KIRP';DisplayName='Kavosh Server Triage';Version=$toolVersion;Schema=2;Case=$caseId;Mode=$Mode;EnginePreference=$Engine;Simulated=[bool]$Simulated
+  Tool='KIRP';Computer=$machine;SuiteCase=$SuiteCase;DisplayName='Kavosh Server Triage';Version=$toolVersion;Schema=2;Case=$caseId;Mode=$Mode;EnginePreference=$Engine;Simulated=[bool]$Simulated
   StartUtc=$started.ToString('o');FromUtc=$from;ToUtc=$to;Days=$Days
   FailedOrPartial=$gaps;Skipped=$skipped;Empty=$empty;SuccessfulSources=$ok;SourceRows=$status.Count
   ScannerReviews=$scanReview;ScannerRuns=@($runs);EventCounts=$summary;Notes=@($notes)

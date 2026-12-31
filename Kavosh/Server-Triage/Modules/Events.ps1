@@ -8,6 +8,7 @@ $channels=@('Security','System','Application','Setup','Windows PowerShell',
  'Microsoft-Windows-Windows Defender/Operational','Microsoft-Windows-Sysmon/Operational',
  'Microsoft-Windows-SMBServer/Operational','Microsoft-Windows-WindowsUpdateClient/Operational',
  'Microsoft-Windows-Windows Firewall With Advanced Security/Firewall')+$extraLogs
+if($SuiteCase){$channels+=@('Microsoft-Windows-GroupPolicy/Operational','Microsoft-Windows-User Profile Service/Operational','Microsoft-Windows-DNS-Client/Operational','Microsoft-Windows-User Device Registration/Admin','Microsoft-Windows-SMBClient/Connectivity')}
 $labels=@{
  1102='Audit log cleared';4624='Logon success';4625='Logon failed';4634='Logoff';4647='User logoff';4648='Explicit credentials';4672='Special privileges';4688='Process creation';4697='Service installed';4698='Task created';4699='Task deleted';4700='Task enabled';4701='Task disabled';4729='Global group removal';4733='Local group removal';4757='Universal group removal';4702='Task updated';4719='Audit policy changed';4720='User created';4722='Account enabled';4724='Password reset attempt';4726='User deleted';4728='Global group addition';4732='Local group addition';4756='Universal group addition';4740='Account locked';4768='Kerberos TGT';4769='Kerberos service ticket';4771='Kerberos pre-auth failed';4776='Credential validation';4778='Session reconnect';4779='Session disconnect';5140='Share access'
 }

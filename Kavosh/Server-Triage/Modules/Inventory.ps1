@@ -20,7 +20,9 @@ Snapshot '01_System/Hardware' {Get-CimInstance Win32_ComputerSystem | Select-Obj
 Snapshot '01_System/BIOS' {Get-CimInstance Win32_BIOS | Select-Object Manufacturer,SerialNumber,SMBIOSBIOSVersion,ReleaseDate}
 Snapshot '01_System/Storage' {Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object DeviceID,VolumeName,FileSystem,Size,FreeSpace}
 Snapshot '01_System/Disks' {Get-CimInstance Win32_DiskDrive | Select-Object Model,SerialNumber,Size,InterfaceType,Status}
-Snapshot '01_System/Features' {Import-Module ServerManager; $script:features=@(Get-WindowsFeature | Where-Object {$_.Installed} | Select-Object Name,DisplayName,FeatureType);$features}
+if($os.ProductType -eq 1){
+ Snapshot '01_System/Features' {Get-WindowsOptionalFeature -Online | Where-Object State -eq Enabled | Select-Object FeatureName,State}
+}else{Snapshot '01_System/Features' {Import-Module ServerManager; $script:features=@(Get-WindowsFeature | Where-Object {$_.Installed} | Select-Object Name,DisplayName,FeatureType);$features}}
 Snapshot '05_Software/Services' {$script:services=@(Get-CimInstance Win32_Service | Select-Object Name,DisplayName,State,StartMode,StartName,PathName,ProcessId);$services}
 Snapshot '05_Software/Installed' {
  $script:apps=@(foreach($key in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'){

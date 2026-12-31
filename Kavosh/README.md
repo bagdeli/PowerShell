@@ -1,17 +1,14 @@
-# Kavosh Windows tools
+# Kavosh Windows Suite 4.0.0
 
-دو ابزار مستقل کاوش برای بررسی رخدادهای Windows Server و عیب‌یابی Active Directory. برای شروع، بستهٔ ابزار مورد نیاز را از [نسخه‌های منتشرشده](https://github.com/bagdeli/PowerShell/releases) دریافت کنید. هر ZIP یک پوشهٔ مستقل دارد. برای استفاده، کد کامل مخزن یا نصب نرم‌افزار جانبی لازم نیست.
+[دریافت بستهٔ یکپارچه](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v4.0.0/KavoshSuite-4.0.0.zip) · [راهنما](Suite/README.md) · [تحلیل و AI](Suite/AGENTS.md)
 
-| ابزار | راهنمای اجرا | راهنمای تحلیل و AI | دریافت نسخهٔ حاضر |
-|---|---|---|---|
-| Kavosh Server Triage 2.8.0 | [ثبت و تأیید شواهد سرور](Server-Triage/README.md) | [محدودیت‌ها و تفسیر رویداد](Server-Triage/AGENTS.md) | [KIRP ZIP](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.7.0/KIRP-2.8.0.zip) |
-| Kavosh Domain Doctor 3.4.0 | [دامنه، عضویت و GPO](Domain-Doctor/README.md) | [تحلیل گزارش‌ها](Domain-Doctor/AGENTS.md) | [Domain Doctor ZIP](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.7.0/DomainDoctor-3.4.0.zip) |
+نسخهٔ جدید، بررسی ویندوز، اعتماد، امنیت، دامنه و GPO را با یک منو و یک پرونده ارائه می‌کند. ZIP را روی دیسک محلی استخراج و `Start Kavosh.cmd` را اجرا کنید. دو پوشهٔ Server-Triage و Domain-Doctor در مخزن، سورس موتورهای تخصصی هستند. برای نصب از ZIP یکپارچه استفاده کنید.
 
-[هش فایل‌های انتشار](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v1.7.0/SHA256SUMS.txt) را کنترل کنید. اگر سیاست سازمان به تأیید مستقل نیاز دارد، هش مصوب را از مسیر دیگری دریافت کنید. فایل‌ها امضای Authenticode ندارند. برای کار در محیط حساس، نسخه را ابتدا در آزمایشگاه و تحت سیاست اجرای همان سازمان اعتبارسنجی کنید.
+[هش فایل‌های انتشار](https://github.com/bagdeli/PowerShell/releases/download/kavosh-v4.0.0/SHA256SUMS.txt) را کنترل کنید. اگر سیاست سازمان به تأیید مستقل نیاز دارد، هش مصوب را از مسیر دیگری دریافت کنید. فایل‌ها امضای Authenticode ندارند. برای کار در محیط حساس، نسخه را ابتدا در آزمایشگاه و تحت سیاست اجرای همان سازمان اعتبارسنجی کنید.
 
 هر دو ابزار گزارش فارسی و انگلیسی، آرشیو فشردهٔ قابل تأیید، بازهٔ جداگانه برای هر کانال، نمایش گسترهٔ واقعی Security، ثبت عامل و هدف رخدادها و اسکن اختیاری آفلاین فایل‌های پردازش دارند. [گزارش فارسی سرور](Server-Triage/examples/Example-Report.fa.html) و [گزارش فارسی دامنه](Domain-Doctor/examples/Example-Report.fa.html) را کنار نمونهٔ انگلیسی نگه دارید. راهنمای هر ابزار شامل تنظیمات سریع، عمیق و پیشرفته است.
 
-برای دیدن خروجی، [نمونهٔ سرور](Server-Triage/examples/Example-Report.html) و [نمونهٔ دامنه](Domain-Doctor/examples/Example-Report.html) را دانلود و در مرورگر باز کنید. نمونه‌ها ساختگی هستند. در هر دو پوشه، `Test-KavoshReport.ps1` برای ارزیابی سازگاری عددهای گزارش وجود دارد. نام‌های `KIRP` و `DomainDoctor` شناسه‌های پایدار بسته‌اند تا نسخه‌های قبلی مسیر دریافت نسخهٔ جدید را پیدا کنند.
+برای دیدن خروجی، [نمونهٔ سرور](Server-Triage/examples/Example-Report.html) و [نمونهٔ دامنه](Domain-Doctor/examples/Example-Report.html) را دانلود و در مرورگر باز کنید. نمونه‌ها ساختگی هستند. در هر دو پوشه، `Test-KavoshReport.ps1` برای ارزیابی سازگاری عددهای گزارش وجود دارد. مهاجرت از نسخه‌های مستقل به این محصول نیازمند یک بار دریافت دستی ZIP جدید است.
 
 ## به‌روزرسانی
 
@@ -27,7 +24,7 @@
 
 ## Development and release
 
-Run from the root of this folder on Windows. The commands below use synthetic inputs. The build directory must be new. Only the two ZIPs and `SHA256SUMS.txt` are release assets. The generated `source/Kavosh` contains the approved repository files. Review its diff and contents separately before publishing.
+Run from the root of this folder on Windows. The commands below use synthetic inputs. The build directory must be new. Only the top-level suite ZIP and `SHA256SUMS.txt` are release assets. The generated `components/source/Kavosh` contains the approved repository files. Review its diff and contents separately before publishing.
 
 ```powershell
 .\Domain-Doctor\tests\Test-Offline.ps1
@@ -35,8 +32,9 @@ Run from the root of this folder on Windows. The commands below use synthetic in
 .\qa\Test-Archive.ps1
 .\qa\Test-Collector.ps1
 $build = Join-Path $env:TEMP ('Kavosh-build-' + [guid]::NewGuid().ToString('N'))
-.\qa\Build-Release.ps1 -Destination $build
-.\qa\Test-Release.ps1 -Build $build
+.\qa\Build-Suite.ps1 -Destination $build
+.\qa\Test-Suite.ps1 -Build $build
+.\qa\Test-Release.ps1 -Build "$build\components"
 ```
 
 Use Windows PowerShell 5.1 and PowerShell 7 for offline tests. Validate real providers, ACLs, credentials, clocks, output sizes and failure handling on approved lab systems before operational use. The release harness tests the updater against local simulated GitHub responses. It never installs prerequisites. Read the [maintenance guide](AGENTS.md) for the reporting contract and release checklist.

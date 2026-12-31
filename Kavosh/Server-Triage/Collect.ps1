@@ -5,7 +5,7 @@ param([Alias('Profile')][ValidateSet('Quick','Deep')][string]$CollectionProfile=
     [ValidateRange(16,32768)][int]$LogBudgetMB=512,
     [ValidatePattern('^[^"\r\n]*$')][string]$ChannelHours='',
     [ValidateSet('Off','Quick','Deep','SignQuick','SignDeep')][string]$ImageScan='Off',
-    [switch]$Interactive,[switch]$CheckPlatform,[switch]$OnlineUpdates,
+    [ValidatePattern('^[0-9a-f]{32}$')][string]$SuiteCase,[switch]$Interactive,[switch]$CheckPlatform,[switch]$OnlineUpdates,
     [ValidatePattern('^(KB)?[0-9]{4,10}(,(KB)?[0-9]{4,10})*$')][string]$VerifyKB,
     [ValidateRange(1,3650)][int]$Days=30,[ValidateSet('Evidence','Quick','Deep')][string]$Mode='Evidence',[ValidateSet('Auto','Defender','ClamAV','Both')][string]$Engine='Auto',[ValidatePattern('^[0-9a-fA-F]{64}$')][string]$OfflineHash,[switch]$Elevated)
 $ErrorActionPreference='Stop'
@@ -35,6 +35,10 @@ try {
   exit 1
  }
  $platform=Get-TriagePlatformStatus $os
+ if($SuiteCase){
+  if(![Environment]::Is64BitProcess -or !([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Start the suite in an elevated 64-bit console.'}
+  if($platform -eq 'Client' -and [version]$os.Version -ge [version]'10.0'){$platform='Supported'}
+ }
  Write-Host "Kavosh Server Triage | $($os.Caption) | $($os.Version)"
  if($platform -eq 'Unknown'){
   Write-Host '[KIRP 1] Windows returned incomplete or unknown platform information. No collection started.' -ForegroundColor Red
@@ -106,6 +110,11 @@ try {
  $since=$started.AddDays(-$Days)
  $caseId=$machine+'_'+$started.ToString('yyyyMMddTHHmmssZ')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,10)
  $parent=Join-Path $base 'Results'
+ if($SuiteCase){
+  $parent=Join-Path $parent $SuiteCase
+  if(!(Test-Path -LiteralPath $parent -PathType Container)){throw 'Suite case not initialized.'}
+  $caseId='Host'
+ }
  if(!(Test-Path -LiteralPath $parent)){[void][IO.Directory]::CreateDirectory($parent)}
  if((Get-Item -LiteralPath $parent -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Results must not be a link.'}
  $root=Join-Path $parent $caseId
