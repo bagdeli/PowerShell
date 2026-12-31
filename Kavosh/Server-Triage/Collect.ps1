@@ -5,7 +5,7 @@ param([Alias('Profile')][ValidateSet('Quick','Deep')][string]$CollectionProfile=
     [ValidateRange(16,32768)][int]$LogBudgetMB=512,
     [ValidatePattern('^[^"\r\n]*$')][string]$ChannelHours='',
     [ValidateSet('Off','Quick','Deep','SignQuick','SignDeep')][string]$ImageScan='Off',
-    [ValidatePattern('^[0-9a-f]{32}$')][string]$SuiteCase,[switch]$Interactive,[switch]$CheckPlatform,[switch]$OfflineOnly,[switch]$OnlineUpdates,
+    [ValidatePattern('^[0-9a-f]{32}$')][string]$SuiteCase,[switch]$Interactive,[switch]$CheckPlatform,[switch]$OfflineOnly,[switch]$OnlineUpdates,[string]$OfflineCatalog,
     [ValidatePattern('^(KB)?[0-9]{4,10}(,(KB)?[0-9]{4,10})*$')][string]$VerifyKB,
     [ValidateRange(1,3650)][int]$Days=30,[ValidateSet('Evidence','Quick','Deep')][string]$Mode='Evidence',[ValidateSet('Auto','Defender','ClamAV','Both')][string]$Engine='Auto',[ValidatePattern('^[0-9a-fA-F]{64}$')][string]$OfflineHash,[switch]$Elevated)
 $ErrorActionPreference='Stop'
@@ -16,6 +16,8 @@ if($env:KAVOSH_SUPPORT_RUN -and (Test-Path -LiteralPath "$PSScriptRoot\Diagnosti
 
 $ProgressPreference='SilentlyContinue'
 $base=$PSScriptRoot
+if($OfflineCatalog -and (!$SuiteCase -or !$OfflineOnly)){throw 'Use the offline forensic workflow for a local catalog.'}
+if($OfflineOnly -and ($OnlineUpdates -or $Interactive -or ($Mode -ne 'Evidence' -and $Engine -ne 'ClamAV') -or $ImageScan -like 'Sign*')){throw 'Incompatible offline scan options.'}
 $me=$MyInvocation.MyCommand.Path
 $log=$null
 # Run before loading the collection modules, opening UAC or creating a case.

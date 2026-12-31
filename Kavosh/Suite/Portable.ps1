@@ -350,6 +350,10 @@ function New-FieldKit($Source){
   }catch{Write-Warning 'Some temporary staging files remain in the local profile.'}
  }
  Write-RunEvent DONE Assemble
+ if(Test-Path -LiteralPath "$Source\Catalog\wsusscn2.cab" -PathType Leaf){
+  try{Save-SecurityCatalog $Source}
+  catch{Write-RunEvent ERROR Catalog $_;throw 'The new Ready kit is complete but the optional catalog refresh failed. Check 7 > W before using the catalog.'}
+ }
 
 }
 function Confirm-FieldKit($Source,[string]$ApprovalFile){
@@ -391,6 +395,102 @@ function Confirm-FieldKit($Source,[string]$ApprovalFile){
  if(!(Test-Path -LiteralPath $saved)){[io.file]::WriteAllText($saved,$hash)}
  return $pin
 }
+function Receive-KavoshCatalog([string]$Url,[string]$Marker,[string]$File){
+ if(!$Marker){
+  Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $File -MaximumRedirection 0 -TimeoutSec 3600
+  return
+ }
+ $meta=$Marker.Split('|')
+ $size=[long]$meta[-1]
+ if($size -lt 1 -or $size -gt 4GB){throw 'Unexpected catalog size.'}
+ $stream=[io.file]::Open($File,'CreateNew','Write','None')
+ try{
+  $block=New-Object byte[] 262144
+  $failures=0
+  while($stream.Position -lt $size){
+   $pos=$stream.Position
+   $end=[math]::Min([long]($size-1),[long]($pos+16MB-1))
+   $r=[net.httpwebrequest]::Create($Url)
+   $r.AllowAutoRedirect=$false
+   $r.Timeout=90000
+   $r.ReadWriteTimeout=90000
+   $r.AddRange([long]$pos,[long]$end)
+   $response=$null
+   try{
+    $response=$r.GetResponse()
+    if($response.Headers['ETag'] -cne $meta[-2]){throw 'Catalog changed. Retry W.'}
+    if([int]$response.StatusCode -eq 206){
+     if($response.Headers['Content-Range'] -cne "bytes $pos-$end/$size"){throw 'Unexpected catalog range.'}
+    }elseif($pos -eq 0 -and [int]$response.StatusCode -eq 200){$end=$size-1}
+    else{throw 'Cannot resume catalog download. Retry W.'}
+    if($response.ContentLength -ne ($end-$pos+1)){throw 'Unexpected transfer length.'}
+    $inputStream=$response.GetResponseStream()
+    while($stream.Position -le $end){
+     $read=$inputStream.Read($block,0,$block.Length)
+     if(!$read -or $stream.Position+$read -gt $end+1){throw 'Incomplete catalog response.'}
+     $stream.Write($block,0,$read)
+    }
+    $failures=0
+    Write-Host ('Microsoft offline catalog {0:P0}' -f ($stream.Position/$size))
+   }catch{
+    $failures++
+    if($failures -ge 3){throw}
+    Write-Host 'Catalog transfer interrupted. Retrying from the last received byte.'
+    Start-Sleep -Seconds 2
+   }finally{if($response){$response.Close()}}
+  }
+ }finally{$stream.Dispose()}
+}
+function Save-SecurityCatalog($Root){
+ $ErrorActionPreference='Stop'
+ Assert-PortableRoot $Root
+ if(Test-Path -LiteralPath "$Root\Field.csv"){throw 'Run W from the top-level connected application folder.'}
+ $url='https://catalog.s.download.windowsupdate.com/microsoftupdate/v6/wsusscan/wsusscn2.cab'
+ $dir=[io.directory]::CreateDirectory("$Root\Catalog").FullName
+ Assert-PortableRoot $dir
+ $cab="$dir\wsusscn2.cab"
+ $record="$cab.json"
+ $temp="$dir\$([guid]::NewGuid().ToString('N')).cab"
+ $ProgressPreference='SilentlyContinue'
+ foreach($path in $cab,$record){
+  if((Test-Path -LiteralPath $path) -and ((Get-Item -LiteralPath $path -Force).Attributes -band [io.fileattributes]::ReparsePoint)){throw 'Linked catalog path refused.'}
+ }
+ $before=Get-RemoteMarker $url
+ if($before -and [io.file]::Exists($cab) -and [io.file]::Exists($record)){
+  $old=$null
+  try{$old=[io.file]::ReadAllText($record)|ConvertFrom-Json}catch{}
+  if($old.Marker -ceq $before -and (Get-FileHash -LiteralPath $cab).Hash -eq $old.SHA256){
+   $sign=Get-AuthenticodeSignature -LiteralPath $cab
+   if($sign.Status -eq 'Valid' -and $sign.SignerCertificate.Subject -match 'O=Microsoft Corporation,'){
+    Write-RunEvent SKIP Catalog
+    Write-Host "Microsoft catalog matches. Reusing verified $cab"
+    return
+   }
+  }
+ }
+ try{
+  Write-RunEvent START Catalog
+  Write-Host 'Downloading Microsoft offline security metadata. This can take several minutes. No patches are installed.'
+  Receive-KavoshCatalog $url $before $temp
+  $sign=Get-AuthenticodeSignature -LiteralPath $temp
+  if($sign.Status -ne 'Valid' -or $sign.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation,'){throw 'Microsoft catalog signature validation failed.'}
+  $after=Get-RemoteMarker $url
+  if($before -and $after -and $before -cne $after){throw 'Catalog changed during download. Retry.'}
+  $marker=if($before -and $before -ceq $after){$before}
+  if($marker -and (Get-Item -LiteralPath $temp).Length -ne [long]($marker.Split('|')[-1])){throw 'Catalog length mismatch.'}
+  $hash=(Get-FileHash -LiteralPath $temp).Hash
+  $data=[ordered]@{Source=$url;RetrievedUtc=[datetime]::UtcNow.ToString('o');Marker=$marker;SHA256=$hash;Signer=$sign.SignerCertificate.Subject}
+  [io.file]::WriteAllText("$temp.json",($data|ConvertTo-Json))
+  foreach($suffix in '', '.json'){
+   if([io.file]::Exists($cab+$suffix)){[io.file]::Replace($temp+$suffix,$cab+$suffix,($temp+$suffix+'.previous'))}
+   else{[io.file]::Move($temp+$suffix,$cab+$suffix)}
+  }
+  Write-RunEvent DONE Catalog
+  Write-Host "Verified $cab. Keep Catalog beside Start Kavosh.cmd. Choose F and opt in on the offline server."
+ }finally{
+  foreach($part in $temp,"$temp.json","$temp.previous","$temp.json.previous"){if([io.file]::Exists($part)){[io.file]::Delete($part)}}
+ }
+}
 function Show-KavoshUpdates($Base,$Root=$Base){
  $ErrorActionPreference='Stop'
  while($true){
@@ -404,10 +504,12 @@ function Show-KavoshUpdates($Base,$Root=$Base){
   Write-Host '7  Download Microsoft scanners          8  Open Safety Scanner'
   Write-Host '9  VMware requirements                  C  Download trusted and disallowed lists'
   Write-Host 'R  Install optional RSAT locally        Z  Export CA-only ZIP'
+  Write-Host 'W  Refresh optional Microsoft offline security catalog (connected PC)'
   Write-Host 'B  Back to previous menu                Q  Leave updates'
-  $answer=Read-Host 'Choose A, I, 1-9, C, R or Z [Enter = Back]'
+  $answer=Read-Host 'Choose A, I, W, 1-9, C, R or Z [Enter = Back]'
   if(!$answer -or $answer -in 'B','Q'){return}
   try{
+   if($answer -eq 'W'){Save-SecurityCatalog $Root;continue}
    if($answer -notin 'A','I','1','2','3','4','5','6','7','8','9','C','R','Z'){Write-Host 'Invalid choice.';continue}
    if($answer -in '4','R' -and (Read-Host 'Change this computer using Windows servicing? [Y/N]') -ne 'Y'){continue}
    if($answer -in '2','3','7','C' -and (Test-Path -LiteralPath "$Base\Field.csv")){

@@ -251,7 +251,13 @@ function Save-LocalEventChannel($Session,[string]$Name,[scriptblock]$AfterExport
                         $row.FirstSavedUtc=Get-LogBoundary $tmp $false -File
                         $row.LastSavedUtc=Get-LogBoundary $tmp $true -File
                     }catch{$row.State='PARTIAL';$row.Detail+='Saved boundaries unavailable. '}
-                    if($AfterExport){& $AfterExport $tmp $Name}
+                    if($AfterExport){
+                        # A full EVTX fallback can contain records outside the requested window.
+                        $filterExportWindow=$fallback
+                        $windowFloor=$begin.ToUniversalTime()
+                        $windowCeiling=$finish.ToUniversalTime()
+                        & $AfterExport $tmp $Name
+                    }
                     return
                 }
                 $begin=$begin.AddTicks([long](($finish-$begin).Ticks/2))
@@ -365,6 +371,7 @@ function Save-AuditRows($File,$Channel){
         & {
             while($null -ne ($rec=$reader.ReadEvent())){
                 try{
+                    if($filterExportWindow -and (!$rec.TimeCreated -or $rec.TimeCreated.ToUniversalTime() -lt $windowFloor -or $rec.TimeCreated.ToUniversalTime() -gt $windowCeiling)){continue}
                     $auditRow=Convert-AuditRecord $rec $Channel
                     if($auditRow){
                         $script:LogStore.AuditCount++

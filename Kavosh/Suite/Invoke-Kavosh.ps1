@@ -1,17 +1,17 @@
 ﻿#requires -Version 5.1
-# Kavosh Windows Suite 4.3.0
+# Kavosh Windows Suite 4.4.0
 [CmdletBinding()]
 param(
- [ValidateSet('Menu','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline')][string]$Action='Menu',
+ [ValidateSet('Menu','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic')][string]$Action='Menu',
  [ValidateSet('Quick','Deep')][string]$Profile='Quick',
- [ValidateRange(1,90)][int]$Days,
+ [ValidateRange(1,365)][int]$Days,
  [ValidateRange(16,32768)][int]$LogBudgetMB=512,
  [ValidatePattern('^[^"\r\n]*$')][string]$ChannelHours,
  [ValidateSet('Off','Quick','Deep','SignQuick','SignDeep')][string]$ImageScan='Off',
  [ValidateSet('Evidence','Quick','Deep')][string]$Mode='Evidence',
  [ValidateSet('Auto','Defender','ClamAV','Both')][string]$Engine='Auto',
  [string]$ApprovalFile,[switch]$Follow,[ValidatePattern('^\d{8}T\d{9}Z-[a-f0-9]{32}$')][string]$ResumeId,
- [switch]$ResumeMenu,[switch]$OnlineUpdates,
+ [switch]$UseCatalog,[switch]$ResumeMenu,[switch]$OnlineUpdates,
  [ValidatePattern('^(KB)?[0-9]{4,10}(,(KB)?[0-9]{4,10})*$')][string]$VerifyKB
 )
 $ErrorActionPreference='Stop'
@@ -30,11 +30,12 @@ try{
  if($Action -eq 'Status'){Show-RunStatus -Follow:$Follow;exit 0}
  if($Follow){throw 'Use -Follow with -Action Status.'}
 $menu=$Action -eq 'Menu' -or $ResumeMenu
-Write-Host 'Kavosh Windows Suite 4.3.0' -ForegroundColor Cyan
+Write-Host 'Kavosh Windows Suite 4.4.0' -ForegroundColor Cyan
 if($Action -eq 'Menu'){
  while($true){
   Write-Host ''
   Write-Host 'Kavosh | Main menu' -ForegroundColor Cyan
+  Write-Host 'F  Offline forensics | choose days [30], scan depth and archive size' -ForegroundColor Cyan
   Write-Host '0  Offline Quick on this computer (uses the prepared kit in this folder)'
   Write-Host '1  Local Windows assessment and CA review (client or server)'
   Write-Host '2  Combined Windows + domain and GPO assessment (uses internal network)'
@@ -45,11 +46,11 @@ if($Action -eq 'Menu'){
   Write-Host '7  Updates and optional tools'
   Write-Host '8  Show recent support logs'
   Write-Host '9  Check and refresh offline tools in this folder (connected PC)'
-  $choice=Read-Host 'Choose 0-9 or Q to exit [6]'
+  $choice=Read-Host 'Choose F, 0-9 or Q to exit [6]'
   if($null -eq $choice -or $choice -eq 'Q'){exit 0}
   if(!$choice){$choice='6'}
-  if($choice -notmatch '^[0-9]$'){Write-Host 'Invalid choice.';continue}
-  $selected=@('Offline','Host','Combined','Domain','Trust','VMware','Check','Update','Status','Prepare')[[int]$choice]
+  if($choice -notmatch '^[0-9F]$'){Write-Host 'Invalid choice.';continue}
+  $selected=if($choice -eq 'F'){'Forensic'}else{@('Offline','Host','Combined','Domain','Trust','VMware','Check','Update','Status','Prepare')[[int]$choice]}
   try{
    & $PSCommandPath -Action $selected -ResumeMenu
    if($LASTEXITCODE -eq 1){Write-Host 'This operation failed. Select another option or 8 for support logs.' -ForegroundColor Yellow}
@@ -63,6 +64,23 @@ Start-RunTrace -ResumeId $ResumeId
 Enter-RunStep $Action
 . "$base\Modules\Suite.ps1"
 . "$base\Modules\Portable.ps1"
+$forensic=$Action -eq 'Forensic'
+if($UseCatalog -and !$forensic){throw 'UseCatalog requires Forensic.'}
+if(!$forensic -and $Days -gt 90){throw 'Use Forensic for more than 90 days.'}
+if($forensic){
+ if($OnlineUpdates -or $ChannelHours -or $VerifyKB -or $Engine -notin 'Auto','ClamAV' -or $ImageScan -ne 'Off'){throw 'Forensic uses local sources only. Choose Days, Profile, Mode, LogBudgetMB and optional UseCatalog.'}
+ Assert-PortableRoot $base
+ foreach($child in 'Catalog','Ready'){
+  $path=Join-Path $base $child
+  if(Test-Path -LiteralPath $path){Assert-PortableRoot $path}
+ }
+ if($ApprovalFile -and !(Test-LocalVolume $ApprovalFile)){throw 'Use a receipt on a local fixed disk.'}
+ $cab="$PSScriptRoot\Catalog\wsusscn2.cab"
+ if(!$Days){$Days=30}
+ if(!$PSBoundParameters.ContainsKey('LogBudgetMB')){$LogBudgetMB=4096}
+ if(Test-Path -LiteralPath "$base\Ready\Field.csv"){$base="$base\Ready"}
+ $hasKit=Test-Path -LiteralPath "$base\Field.csv" -PathType Leaf
+}
 if($Action -eq 'Prepare'){
  New-FieldKit $base
  $script:ExitStatus=0
@@ -75,7 +93,7 @@ if($Action -in 'Host','Domain','Combined','Check','Trust' -and (Test-Path -Liter
  $base=Get-LocalSuite "$base\Ready"
  [void](Confirm-FieldKit $base $ApprovalFile)
  Enter-RunStep $Action
-}elseif($Action -notin 'Status','Check','Trust','VMware','Offline'){
+}elseif($Action -notin 'Status','Check','Trust','VMware','Offline','Forensic'){
  $base=Get-LocalSuite $base
 }
 $offlineQuick=$Action -eq 'Offline'
@@ -93,13 +111,13 @@ switch($Action){
 }
 Enter-RunStep Platform
 $os=Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 15
-Assert-SuitePlatform $os $(if($offlineQuick){'Host'}else{$Action})
+Assert-SuitePlatform $os $(if($offlineQuick -or $forensic){'Host'}else{$Action})
 Write-Host "Target $env:COMPUTERNAME | $($os.Caption) | $Action"
 if(![Environment]::Is64BitProcess){throw 'Use Start Kavosh.cmd or a 64-bit console.'}
 $admin=([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if(!$admin -and $Action -ne 'Domain'){
  if(!$menu -and !$offlineQuick){Write-RunEvent ERROR NeedsAdmin;throw 'Run in a 64-bit administrator console.'}
- if(!$offlineQuick -and (Read-Host 'Administrator access is required. Continue with administrator access? [y/N]') -ne 'y'){Write-RunEvent CANCEL Elevation;$script:ExitStatus=0;exit 0}
+ if(!$offlineQuick -and !$forensic -and (Read-Host 'Administrator access is required. Continue with administrator access? [y/N]') -ne 'y'){Write-RunEvent CANCEL Elevation;$script:ExitStatus=0;exit 0}
  Enter-RunStep Elevation
  $resume=if($script:TraceFile){' -ResumeId '+$env:KAVOSH_SUPPORT_RUN}else{''}
  if($ApprovalFile){throw 'Run elevated when supplying an approval path.'}
@@ -112,7 +130,31 @@ if(!$Days){$Days=if($Profile -eq 'Quick'){1}else{7}}
 . "$PSScriptRoot\LogArchive.ps1"
 . "$PSScriptRoot\ImageAudit.ps1"
 $pin=''
-if($offlineQuick){
+if($forensic){
+ if($menu){
+  $choicePlan=Read-ForensicPlan $hasKit (Test-Path -LiteralPath $cab -PathType Leaf)
+  if(!$choicePlan){Write-RunEvent CANCEL Forensic;$script:ExitStatus=0;exit 0}
+  $Profile=$choicePlan.Profile;$Days=$choicePlan.Days;$Mode=$choicePlan.Mode
+  $LogBudgetMB=$choicePlan.Budget;$UseCatalog=$choicePlan.Catalog
+ }
+ $linksBefore=Get-LocalLinkCount
+ if($linksBefore -ne 0){Write-Warning 'Network isolation cannot be confirmed. Use an isolated host when network silence is required. No adapters will be changed.'}
+ if($UseCatalog){
+  if(!(Test-LocalVolume $cab) -or !(Test-Path -LiteralPath $cab -PathType Leaf)){throw 'Copy the full folder including Catalog to a fixed local disk. Prepare with 7 > W.'}
+  Assert-PortableRoot (Split-Path $cab -Parent)
+ }
+ if(!$hasKit -and $Mode -ne 'Evidence'){throw 'Use Evidence mode or prepare a complete kit with 9 on a connected PC.'}
+ $base=Get-LocalSuite $base
+ if($hasKit){
+  Enter-RunStep VerifyKit
+  $pin=Confirm-FieldKit $base $ApprovalFile
+  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 4.4.0 release.'}
+ }else{Read-TransferIndex $base Package.csv}
+ $Engine='ClamAV'
+ $ImageScan=if($Mode -eq 'Evidence'){'Off'}else{$Mode}
+ $Action='Host'
+ Write-Host "Offline forensics | $Days days | $Profile | $Mode | ZIP $LogBudgetMB MiB | offline CAB $UseCatalog"
+}elseif($offlineQuick){
  Enter-RunStep VerifyKit
  $base=Get-LocalSuite $base
  $pin=Confirm-FieldKit $base $ApprovalFile
@@ -139,7 +181,8 @@ if($pin){$images+=@('-OfflineHash',$pin)}
 $hostCode=$null;$domainCode=$null
 if($Action -ne 'Domain'){
  $opts=$shared+$images+@('-Days',$Days,'-SuiteCase',(Split-Path $case -Leaf),'-Mode',$Mode,'-Engine',$Engine)
- if($offlineQuick){$opts+='-OfflineOnly'}
+ if($offlineQuick -or $forensic){$opts+='-OfflineOnly'}
+ if($UseCatalog){$opts+=@('-OfflineCatalog',$cab)}
  if($OnlineUpdates){$opts+='-OnlineUpdates'}
  if($VerifyKB){$opts+=@('-VerifyKB',$VerifyKB)}
  Enter-RunStep HostEngine
@@ -159,7 +202,8 @@ if($Action -ne 'Host'){
  Write-RunEvent RETURN DomainEngine -Ms $engineClock.ElapsedMilliseconds -Code $domainCode
 }
 Enter-RunStep CaseReport
-$result=Publish-SuiteCase $base $case $Action $Profile $Days $LogBudgetMB $hostCode $domainCode
+if($forensic){$linksAfter=Get-LocalLinkCount}
+$result=Publish-SuiteCase $base $case $Action $Profile $Days $LogBudgetMB $hostCode $domainCode -Forensic:$forensic -Before $linksBefore -After $linksAfter
 Write-Host "Open $case\Overview.html or Overview.fa.html"
 Write-Host "Save this case manifest SHA-256 separately $($result.Hash)"
 $script:ExitStatus=$result.Code

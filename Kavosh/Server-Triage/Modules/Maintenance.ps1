@@ -21,7 +21,7 @@ function Compare-KBState($Requested,$Pending,$Installed,$Success,$Restart){
 }
 function Invoke-PatchCheck {
  $live=[bool]$OnlineUpdates
- $maintenance.Source=if($live){'Configured Windows Update / WSUS'}else{'Local cache only'}
+ $maintenance.Source=if($OfflineCatalog){'Microsoft offline security catalog'}elseif($live){'Configured Windows Update / WSUS'}else{'Local cache only'}
  $maintenance.CheckedUtc=[datetime]::UtcNow.ToString('o')
  $maintenance.OS=$os.Caption;$maintenance.Build=$os.Version
  $maintenance.Legacy=([version]$os.Version -lt [version]'10.0')
@@ -29,14 +29,37 @@ function Invoke-PatchCheck {
  $success=$false;$job=$null
  try{
   Log "Checking applicable software updates ($($maintenance.Source)). No updates will be installed."
+  if($OfflineCatalog){
+   if($live -or !$OfflineOnly -or $OfflineCatalog -notmatch '^[a-z]:\\.+\\Catalog\\wsusscn2\.cab$' -or [io.driveinfo]::new($OfflineCatalog.Substring(0,1)).DriveType -ne 'Fixed'){throw 'Expected a local Microsoft scan package.'}
+   $cab=Get-Item -LiteralPath $OfflineCatalog -Force -ErrorAction Stop
+   for($dir=$cab.Directory;$dir;$dir=$dir.Parent){if($dir.Attributes -band [io.fileattributes]::ReparsePoint){throw 'Linked catalog folder refused.'}}
+   $sidecar=Get-Item -LiteralPath "$OfflineCatalog.json" -Force -ErrorAction Stop
+   if((($cab.Attributes -bor $sidecar.Attributes) -band [io.fileattributes]::ReparsePoint) -or $sidecar.Length -gt 8192){throw 'Invalid catalog metadata path.'}
+   $mark=[io.file]::ReadAllText($sidecar.FullName)|ConvertFrom-Json
+   $digest=(Get-FileHash -LiteralPath $cab.FullName -ErrorAction Stop).Hash
+   if(!$digest -or $digest -ne $mark.SHA256){throw 'Catalog inventory mismatch. Refresh using 7 > W.'}
+   $fetched=([datetimeoffset]$mark.RetrievedUtc).UtcDateTime
+   $age=([datetime]::UtcNow-$fetched).TotalDays
+   $maintenance.CatalogRetrievedUtc=$fetched.ToString('o')
+   $maintenance.CatalogSHA256=$digest
+   if($age -gt 30 -or $age -lt -1){Mark 'Catalog age' PARTIAL 1 'Check the clock or refresh the offline catalog. Retrieval time is not the publication date.'}
+  }
   $code=(Get-Command Convert-PatchRow -CommandType Function).Definition
-  $job=Start-Job -ArgumentList $live,([bool]$VerifyKB),$code -ScriptBlock {
-   param($online,$verify,$converter)
+  $job=Start-Job -ArgumentList $live,([bool]$VerifyKB),$code,([string]$OfflineCatalog) -ScriptBlock {
+   param($online,$verify,$converter,$package)
    $ErrorActionPreference='Stop'
    $convert=[scriptblock]::Create($converter)
    $session=New-Object -ComObject Microsoft.Update.Session
    $session.ClientApplicationID='Kavosh Server Triage'
    $search=$session.CreateUpdateSearcher()
+   $svc=$null
+   try{
+   if($package){
+    $manager=New-Object -ComObject Microsoft.Update.ServiceManager
+    $svc=$manager.AddScanPackageService('Kavosh offline security scan',$package,0)
+    $search.ServerSelection=3
+    $search.ServiceID=[string]$svc.ServiceID
+   }
    $search.Online=$online
    $result=$search.Search("IsInstalled=0 and Type='Software'")
    foreach($item in $result.Updates){& $convert $item}
@@ -50,8 +73,13 @@ function Invoke-PatchCheck {
     }catch{$check=$_.Exception.Message}
    }
    [pscustomobject]@{SearchCode=[int]$result.ResultCode;Restart=(New-Object -ComObject Microsoft.Update.SystemInfo).RebootRequired;IDs=$ids;InstalledQuery=$check;Warnings=(@($result.Warnings|ForEach-Object Message) -join ' | ')}
+   }finally{
+    if($svc){[void]$manager.RemoveService([string]$svc.ServiceID)}
+   }
   }
-  if(!(Wait-Job $job -Timeout 300)){throw 'Windows Update timed out after 300 seconds. Check service and WSUS availability.'}
+  $timeout=if($OfflineCatalog){1800}else{300}
+  if($OfflineCatalog){Write-Host 'Checking the local Microsoft catalog. This can take up to 30 minutes.'}
+  if(!(Wait-Job $job -Timeout $timeout)){throw "Windows Update timed out after $timeout seconds. Check available memory and service status."}
   $items=@(Receive-Job $job -ErrorAction Stop)
   $meta=$items|Where-Object SearchCode|Select-Object -First 1
   $maintenance.Pending=@($items|Where-Object UpdateID|Select-Object KB,Title,Severity,Category,Optional,Hidden,Downloaded,RebootBehavior,Revision,UpdateID,Catalog,LastRevisionUtc)
@@ -61,7 +89,7 @@ function Invoke-PatchCheck {
   $installed+=@($meta.IDs)
   $success=$meta.SearchCode -eq 2
   if($VerifyKB -and $meta.InstalledQuery -ne 'Installed search result 2'){$success=$false}
-  $maintenance.State=if(!$success){'PARTIAL'}elseif(!$live){'Cached'}else{'OK'}
+  $maintenance.State=if(!$success){'PARTIAL'}elseif($OfflineCatalog){'OfflineCatalog'}elseif(!$live){'Cached'}else{'OK'}
   $state=if($success){'OK'}else{'PARTIAL'}
   Mark 'Windows Update' $state $maintenance.Pending.Count "$($maintenance.Source). $($maintenance.Detail)"
  }catch{

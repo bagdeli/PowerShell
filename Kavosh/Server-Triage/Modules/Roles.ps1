@@ -3,8 +3,10 @@ $extraLogs=@()
 if($os.ProductType -eq 2){
  Role 'Domain controller' 'OS ProductType 2'
  $extraLogs+='Directory Service','DFS Replication'
+ if($OfflineOnly){Mark '06_Roles/Replication' SKIP 0 'Offline mode excludes Active Directory queries.'}else{
  Snapshot '06_Roles/DomainController' {Get-ADDomainController -Identity $machine -Server localhost | Select-Object HostName,Domain,Forest,Site,IsReadOnly,IsGlobalCatalog,OperationMasterRoles}
  Snapshot '06_Roles/Replication' {Get-ADReplicationPartnerMetadata -Target $machine -Scope Server | Select-Object Partner,Partition,LastReplicationSuccess,LastReplicationResult,ConsecutiveReplicationFailures}
+ }
 }
 foreach($feature in $features){if([string]$feature.FeatureType -eq 'Role'){Role $feature.DisplayName $feature.Name}}
 $names=@($services | ForEach-Object {$_.Name})

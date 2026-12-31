@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-4.3.0"
+$root="$Build\KavoshSuite-4.4.0"
 . "$root\Modules\Suite.ps1"
 $exe=(Get-Process -Id $PID).Path
 $count=0
@@ -34,6 +34,151 @@ foreach($ext in '.html','.fa.html'){
 }
 & $exe -NoProfile -File "$root\Verify.ps1" -CasePath $work -ExpectedHash $r.Hash|Out-Null
 Confirm-Suite ($LASTEXITCODE -eq 0) 'verify'
+& {
+ function Read-Host($prompt){if(!$answers.Count){throw 'Unexpected prompt'};$answers.Dequeue()}
+ $answers=New-Object Collections.Queue
+ foreach($a in '0','366','','Q','1','','Y'){$answers.Enqueue($a)}
+ $plan=Read-ForensicPlan $true $false
+ Confirm-Suite ($plan.Days -eq 30 -and $plan.Budget -eq 2048 -and $plan.Mode -eq 'Quick' -and !$answers.Count) 'default offline with validation'
+ foreach($a in '365','D','8192','y','Y'){$answers.Enqueue($a)}
+ $plan=Read-ForensicPlan $true $true
+ Confirm-Suite ($plan.Days -eq 365 -and $plan.Mode -eq 'Deep' -and $plan.Budget -eq 8192 -and $plan.Catalog) 'deep with CAB'
+ foreach($a in '45','','Y'){$answers.Enqueue($a)}
+ $plan=Read-ForensicPlan $false $false
+ Confirm-Suite ($plan.Days -eq 45 -and $plan.Mode -eq 'Evidence' -and $plan.Profile -eq 'Deep') 'evidence without kit'
+ $answers.Enqueue('B')
+ Confirm-Suite (!(Read-ForensicPlan $true $false)) 'cancel'
+}
+$blocked=& $exe -NoProfile -NonInteractive -File "$root\Invoke-Kavosh.ps1" -Action Forensic -OnlineUpdates
+Confirm-Suite ($LASTEXITCODE -eq 1 -and ($blocked -join ' ') -match 'local sources only') 'offline guard'
+$h.Archive.Entries[0].FromUtc='2026-01-01T00:00:00Z'
+$h.Archive.Entries[0].OldestAvailableUtc='2026-01-30T00:00:00Z'
+$h.Archive.Entries[0].SavedFromUtc='2026-01-29T00:00:00Z'
+$h.SecurityTimelineCompleteAndNonempty=$false
+$h.Maintenance.State='OfflineCatalog'
+$h.Maintenance.Pending=@(@{KB='KB1234567'})
+$h.NotableEvents=@(@{EventID=1116;Action='Threat detected';RecordID=123;LatestUtc='2026-01-30';Channel='<script>bad</script>';Count=2})
+$h|ConvertTo-Json -Depth 8|Set-Content "$work\Host\Summary.json" -Encoding UTF8
+$forDir="$work\F"
+[void][io.directory]::CreateDirectory($forDir)
+Copy-Item -LiteralPath "$work\Host" -Destination "$forDir\Host" -Recurse
+$h.SuiteCase='F'
+$h|ConvertTo-Json -Depth 8|Set-Content "$forDir\Host\Summary.json" -Encoding UTF8
+$r=Publish-SuiteCase $root $forDir Host Deep 30 4096 0 $null -Forensic
+$fc=Get-Content "$forDir\Case.json" -Raw|ConvertFrom-Json
+Confirm-Suite ($fc.OfflineForensics -and $fc.EventWindow.LaterStart -eq 1 -and $fc.EventWindow.Shortened -eq 1 -and $fc.HostMetrics.Pending -eq 1 -and $fc.Components.Count -eq 1) 'actual forensic coverage'
+foreach($ext in '.html','.fa.html'){
+ $page=[io.file]::ReadAllText("$forDir\Overview$ext")
+ Confirm-Suite ($page -match 'RecordID 123' -and $page -notmatch '<script>' -and $page -match '&lt;script&gt;' -and ($ext -eq '.fa.html') -eq ($page -match '[\u0600-\u06ff]')) 'forensic views'
+}
+& {
+ . "$root\Modules\Maintenance.ps1"
+ $OfflineOnly=$true;$OnlineUpdates=$false
+ [void][io.directory]::CreateDirectory("$work\Catalog")
+ $OfflineCatalog="$work\Catalog\wsusscn2.cab"
+ [io.file]::WriteAllText($OfflineCatalog,'test')
+ [io.file]::WriteAllText("$OfflineCatalog.json",'{"SHA256":"bad"}')
+ function Log {}
+ function Mark {}
+ function Start-Job {throw 'Unexpected registration'}
+ $maintenance=New-MaintenanceState
+ Invoke-PatchCheck
+ Confirm-Suite ($maintenance.State -eq 'ERROR' -and $maintenance.Detail -match 'inventory mismatch') 'mismatched CAB rejected'
+ $metadata=@{SHA256=(Get-FileHash $OfflineCatalog).Hash;RetrievedUtc=[datetime]::UtcNow.ToString('o')}
+ [io.file]::WriteAllText("$OfflineCatalog.json",($metadata|ConvertTo-Json))
+ $root=$work
+ [void][io.directory]::CreateDirectory("$root\05_Software")
+ function Start-Job($ArgumentList,$ScriptBlock){
+  function New-Object($ComObject){
+   switch($ComObject){
+    'Microsoft.Update.Session' {
+     $s=[pscustomobject]@{ClientApplicationID=''}
+     $s|Add-Member ScriptMethod CreateUpdateSearcher {
+      $search=[pscustomobject]@{Online=$true;ServiceID='';ServerSelection=0}
+      $search|Add-Member ScriptMethod Search {
+       if($this.Online -or $this.ServerSelection -ne 3 -or $this.ServiceID -ne 'mock-service'){throw 'Incorrect offline source'}
+       if($testFailure){throw 'Simulated search failure'}
+       @{ResultCode=2;Warnings=@();Updates=@(@{KBArticleIDs=@('1234567');Title='Example';Identity=@{UpdateID='example';RevisionNumber=2}})}
+      }
+      $search
+     }
+     return $s
+    }
+    'Microsoft.Update.ServiceManager' {
+     $s=[pscustomobject]@{}
+     $s|Add-Member ScriptMethod AddScanPackageService {
+      if($args[1] -ne $OfflineCatalog -or $args[2] -ne 0){throw 'Incorrect package or flags'}
+      @{ServiceID='mock-service'}
+     }
+     $s|Add-Member ScriptMethod RemoveService {if($args[0] -eq 'mock-service'){$script:released=$true}}
+     return $s
+    }
+    'Microsoft.Update.SystemInfo' {return @{RebootRequired=$false}}
+    default {throw 'Unexpected COM object'}
+   }
+  }
+  [pscustomobject]@{Rows=@(& $ScriptBlock @ArgumentList);State='Completed'}
+ }
+ function Wait-Job($job,$Timeout){$job}
+ function Receive-Job($job){$job.Rows}
+ function Remove-Job($job,[switch]$Force){}
+ foreach($testFailure in $false,$true){
+  $script:released=$false
+  $maintenance=New-MaintenanceState
+  Invoke-PatchCheck
+  Confirm-Suite $script:released "release temporary catalog service on failure=$testFailure"
+  if($testFailure){Confirm-Suite ($maintenance.State -eq 'ERROR') 'no silent fallback to cache'}
+  else{Confirm-Suite ($maintenance.State -eq 'OfflineCatalog' -and $maintenance.Pending[0].KB -eq 'KB1234567') 'offline WUA metadata'}
+ }
+}
+& {
+ function Get-LogUtc {return ''}
+ function Snapshot {}
+ function Start-LogArchive {}
+ function Export-LocalEventArchive {}
+ function Complete-LogArchive {return @{Entries=@()}}
+ $counts=@{};$extraLogs=@{}
+ . "$root\Modules\Events.ps1"
+ $rec=[pscustomobject]@{Id=1116;RecordId=47;TimeCreated=[datetime]::UtcNow;ProviderName='Other'}
+ $rec|Add-Member ScriptMethod ToXml {'<Event><EventData><Data Name="Threat Name">test</Data><Data Name="SubjectUserName">demo</Data><Data Name="TargetUserName">account</Data></EventData></Event>'}
+ $chan='Microsoft-Windows-Windows Defender/Operational'
+ Confirm-Suite ($null -eq (DecodeEvent $rec $chan)) 'provider mismatch'
+ $rec.ProviderName='Microsoft-Windows-Windows Defender'
+ $hit=DecodeEvent $rec $chan
+ Confirm-Suite ($hit.Threat -eq 'test' -and $hit.Action -eq 'Threat detected') 'defender details'
+ $rec.TimeCreated=$rec.TimeCreated.AddHours(-2);$rec.RecordId=44
+ [void](DecodeEvent $rec $chan)
+ Confirm-Suite ($observations["$chan/1116"].Count -eq 2 -and $observations["$chan/1116"].RecordID -eq 47) 'latest by UTC'
+ foreach($eventID in 1117,1118,1119,5001,5007,5013){
+  $rec.Id=$eventID
+  Confirm-Suite ((DecodeEvent $rec $chan).Action -ne 'Threat detected' -and $observations["$chan/$eventID"].Count -eq 1) "distinct Defender event $eventID"
+ }
+ $rec.Id=4720
+ [void](DecodeEvent $rec Security)
+ Confirm-Suite ($observations['Security/4720'].Actor -eq 'demo' -and $observations['Security/4720'].Target -eq 'account') 'actor and target'
+ $rec.Id=4616
+ Confirm-Suite ((DecodeEvent $rec Security).Action -eq 'System time changed') 'clock review'
+}
+& {
+ . "$root\Modules\Portable.ps1"
+ function Write-RunEvent {}
+ function Get-RemoteMarker {'https://example.test/fixture|"tag"|7'}
+ function Get-AuthenticodeSignature {return @{Status=$verdict;SignerCertificate=@{Subject='CN=Test, O=Microsoft Corporation, C=US'}}}
+ function Receive-KavoshCatalog($Url,$Marker,$File){
+  $script:downloads++
+  [io.file]::WriteAllText($File,'example')
+ }
+ $script:downloads=0
+ $verdict='Valid'
+ $dir=[io.directory]::CreateDirectory("$work\CabTests").FullName
+ Save-SecurityCatalog $dir
+ Save-SecurityCatalog $dir
+ Confirm-Suite ($script:downloads -eq 1) 'unchanged CAB reused'
+ $verdict='NotTrusted'
+ $failed=$false
+ try{Save-SecurityCatalog $dir}catch{$failed=$true}
+ Confirm-Suite ($failed -and (Get-Content "$dir\Catalog\wsusscn2.cab" -Raw) -eq 'example') 'reject invalid signature and keep previous'
+}
 $d.System.Computer='another-machine.invalid'
 $d|ConvertTo-Json -Depth 8|Set-Content "$work\Domain\EXAMPLE_01\findings.json" -Encoding UTF8
 Confirm-Suite ((Read-SuiteComponent $work Domain 0).State -eq 'Incomplete') 'identity mismatch'

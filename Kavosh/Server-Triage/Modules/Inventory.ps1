@@ -58,7 +58,8 @@ if($os.ProductType -ne 2){
 Snapshot '03_Identity/Profiles' {Get-CimInstance Win32_UserProfile | Select-Object SID,LocalPath,LastUseTime,Loaded,Special}
 Native '03_Identity/PasswordPolicy' 'net.exe' @('accounts')
 Native '04_Security/AuditPolicy' 'auditpol.exe' @('/get','/category:*','/r')
-Native '04_Security/ComputerGPO' 'gpresult.exe' @('/scope','computer','/z')
+if($OfflineOnly){Mark '04_Security/ComputerGPO' SKIP 0 'Offline mode uses local Group Policy events without gpresult.'}
+else{Native '04_Security/ComputerGPO' 'gpresult.exe' @('/scope','computer','/z')}
 Snapshot '04_Security/Firewall' {$script:fw=@(Get-NetFirewallProfile -PolicyStore ActiveStore | Select-Object Name,Enabled,DefaultInboundAction,DefaultOutboundAction,LogBlocked,LogAllowed,LogFileName);$fw}
 Native '04_Security/FirewallRules' 'netsh.exe' @('advfirewall','firewall','show','rule','name=all','verbose')
 Snapshot '04_Security/Defender' {$script:def=Get-MpComputerStatus | Select-Object AMProductVersion,AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion,AntivirusSignatureLastUpdated,IsTamperProtected,FullScanEndTime,QuickScanEndTime;$def}
