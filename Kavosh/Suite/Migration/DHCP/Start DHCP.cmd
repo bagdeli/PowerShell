@@ -2,6 +2,17 @@
 setlocal DisableDelayedExpansion
 set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 if exist "%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe" set "PS=%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+"%PS%" -NoLogo -NoProfile -NonInteractive -Command "if($PSVersionTable.PSVersion -lt [version]'5.1' -or ![Environment]::Is64BitProcess){Write-Host ('Detected Windows PowerShell '+$PSVersionTable.PSVersion+' / '+([IntPtr]::Size*8)+' bit');$os=Get-WmiObject Win32_OperatingSystem -ErrorAction SilentlyContinue;if($os.ProductType -in 2,3){if($os.Version -like '6.3.*'){Write-Host 'Server 2012 R2 x64 needs Win8.1AndW2K12R2-KB3191564-x64.msu'}elseif($os.Version -like '6.2.*'){Write-Host 'Server 2012 x64 needs W2K12-KB3191565-x64.msu'}else{Write-Host 'Server 2016 or later includes Windows PowerShell 5.1. Check Windows servicing and the 64-bit host.'}};exit 51};exit 0"
+if not errorlevel 1 goto runtimeOK
+echo [Kavosh] Windows PowerShell 5.1 x64 is required. PowerShell 7 is a separate program.
+echo On a connected PC use Kavosh 50, select the matching WMF 5.1 package, then copy Prerequisites\WMF51.
+echo Microsoft download and prerequisites: https://www.microsoft.com/en-us/download/details.aspx?id=54616
+echo Ask IT to verify OS, .NET and role compatibility. Install only the matching signed update in a maintenance window.
+echo Restart if required. Reopen this launcher. No changes were made.
+echo Press any key to return . . .
+pause >nul
+exit /b 51
+:runtimeOK
 if /I "%~1"=="-CheckPolicy" goto policy
 set "KAVOSH_ENTRY=%~dp0Invoke-DhcpMigration.ps1"
 call :policy

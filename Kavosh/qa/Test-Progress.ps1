@@ -1,7 +1,7 @@
 ﻿#requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-5.1.0"
+$root="$Build\KavoshSuite-5.2.0"
 . "$root\Diagnostics.ps1"
 . "$root\ImageAudit.ps1"
 $dir=Join-Path $env:TEMP ('KavoshProgress-'+[guid]::NewGuid().ToString('N'))

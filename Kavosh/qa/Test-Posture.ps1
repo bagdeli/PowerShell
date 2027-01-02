@@ -1,6 +1,6 @@
 ﻿param($Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-5.1.0"
+$root="$Build\KavoshSuite-5.2.0"
 . "$root\Modules\Posture.ps1"
 $at=[datetime]::UtcNow
 $svc=[pscustomobject]@{Name='ekrn';State='Running'}

@@ -1,5 +1,5 @@
 ﻿$script:TraceSteps=@(
- 'ScanWatch','Input','Servicing.DISM','Servicing.SFC','Pack.Lookup','Pack.Download','Pack.Verify','Catalog.Verify','Kit.Verify','Scanner.Verify','ImageInventory','ReportIndex','Channel.Finish','Scanner results'
+ 'SavedReview','SignIns','DirectoryAudit','NetworkApps','ScanWatch','Input','Servicing.DISM','Servicing.SFC','Pack.Lookup','Pack.Download','Pack.Verify','Catalog.Verify','Kit.Verify','Scanner.Verify','ImageInventory','ReportIndex','Channel.Finish','Scanner results'
  'Refresh.procexp64.exe','Refresh.autorunsc64.exe','Refresh.msert.exe','Refresh.mpam-fe.exe'
  'Compliance','04_Security/Endpoint','Patches','Pack','VerifyPack','Health','Dashboard','Forensic','Catalog','Prepare','Offline','Release','ProcessExplorer','MicrosoftTools','TrustLists','ClamAV','Assemble','VerifyKit'
  'Check.Inventory','Check.Platform','Check.Trust','Check.Tools','CaseManifest','Trust.Download','Trust.Verify','Trust.Reference'
@@ -33,7 +33,7 @@
  'System and restart state','Time, site and secure channel','Timeline reconciliation','Tools.Prepare','Tools.SafetyScanner'
  'Trust','Trust lists','Trust.Configure','Trust.Prepare','Trust.Restore'
  'Trust.Review','TrustInventory','TrustReport','Update','Update assessment'
- 'Update.Check','Update.ClamAV','Update.Defender','Update.Install','Update.OpenProcessExplorer'
+ 'Update.SelectDownloads','Update.Check','Update.ClamAV','Update.Defender','Update.Install','Update.OpenProcessExplorer'
  'Update.Prerequisites','Update.ProcessExplorer','Update.RSAT','Update.ShowPrerequisites','VMware'
  'VMwareReport','Windows Update','Windows event channels','Windows identity and role','vCenter'
 )
@@ -80,7 +80,7 @@ function Write-RunEvent($State,$Step,$Issue=$null,[long]$Ms=-1,[int]$Code=-999,[
    if($err -is [ComponentModel.Win32Exception]){$line+=" win32=$($err.NativeErrorCode)"}
   }
   if($Step -eq 'Run' -and $State -eq 'START'){
-   $line+=" | suite=5.1.0 ps=$($PSVersionTable.PSVersion) os=$([Environment]::OSVersion.Version) bits=$([IntPtr]::Size*8) started=$([Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().Ticks)"
+   $line+=" | suite=5.2.0 ps=$($PSVersionTable.PSVersion) os=$([Environment]::OSVersion.Version) bits=$([IntPtr]::Size*8) started=$([Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().Ticks)"
   }
   if($Step -eq 'Plan' -and $Profile -in 'Quick','Deep' -and $Mode -in 'Evidence','Quick','Deep' -and $Engine -in 'Auto','ClamAV','Both','Defender' -and $ImageScan -in 'Off','SignQuick','SignDeep','Quick','Deep'){
    $line+=" | profile=$Profile days=$([int]$Days) budgetMiB=$([int]$LogBudgetMB) overrides=$([bool]$ChannelHours) mode=$Mode engine=$Engine images=$ImageScan onlineUpdates=$([bool]$OnlineUpdates)"

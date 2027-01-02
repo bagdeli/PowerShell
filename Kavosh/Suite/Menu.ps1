@@ -2,55 +2,61 @@
 function Get-KavoshRoutes([ValidateSet('Home','Updates','Migration')]$Page){
  $rows=switch($Page){
   Home {
-   'ASSESSMENT|1|Host|Windows health, security and certificates|Local'
-   'ASSESSMENT|2|Combined|Windows, domain and Group Policy|LAN'
-   'ASSESSMENT|3|Domain|Domain membership and Group Policy|LAN'
-   'ASSESSMENT|A|ActiveDirectory|Forest health - all DCs, FRS, DFSR and peer paths|LAN'
-   'ASSESSMENT|4|Trust|Compare trusted and blocked roots with saved lists|Offline'
-   'ASSESSMENT|5|VMware|Review ESXi and vCenter logins and VM events|LAN'
-   'PATCH MANAGEMENT|P|Patches|Scan, compare and export a patch request|Offline'
-   'PATCH MANAGEMENT|H|Health|Check servicing health and restart blockers|Local'
-   'PATCH MANAGEMENT|K|Pack|Resolve request and download Microsoft packages|Online'
-   'PATCH MANAGEMENT|V|VerifyPack|Verify patch pack against this host and request|Offline'
-   'COMPLIANCE|C|Compliance|Security baselines, audit, log retention, AV and passwords - local or domain|Menu'
-   'FORENSICS|0|Offline|Quick scan of last 24 hours (requires Ready kit)|Offline'
-   'FORENSICS|F|Forensic|Forensics - choose days, logs and scanner depth|Offline'
-   'SERVICE MIGRATION|M|Migration|Migrate DHCP - check, back up, restore and verify|Local'
-   'REPORTS|D|Dashboard|Build and open bilingual report dashboard|Local'
-   'REPORTS|R|Reports|Find and open recent reports by date and type|Read'
-   'TOOLS AND SUPPORT|6|Check|Check platform and package|Read'
-   'TOOLS AND SUPPORT|7|Update|Updates, catalogs and optional tools|Menu'
-   'TOOLS AND SUPPORT|9|Prepare|Prepare app, AV, trust lists and patch catalog|Online'
-   'TOOLS AND SUPPORT|L|Watch|Watch local scanner activity without stopping it|Read'
-   'TOOLS AND SUPPORT|8|Status|Show recent suite activity and log paths|Read'
+   'WINDOWS AND COMPLIANCE|1|Host|Windows health, protection and certificates|Local|10'
+   'WINDOWS AND COMPLIANCE|C|Compliance|Compare security settings, audit and retention|Menu|11'
+   'WINDOWS AND COMPLIANCE|4|Trust|Compare trusted and blocked roots with snapshot|Offline|12'
+   'WINDOWS AND COMPLIANCE|H|Health|Check servicing, system files and restart needs|Local|13'
+   'INCIDENT REVIEW|J|SignIns|Recent sign-ins, session timeline and optional OU check|Local/LAN|20'
+   'INCIDENT REVIEW|N|NetworkApps|Local TCP/UDP apps, signatures and malware evidence|Local|21'
+   'INCIDENT REVIEW|F|Forensic|Collect offline evidence by days and scan depth|Offline|22'
+   'INCIDENT REVIEW|0|Offline|Quick 24-hour scan using approved Ready and catalog|Offline|23'
+   'INCIDENT REVIEW|L|Watch|Check progress of running local malware scans|Read|24'
+   'INCIDENT REVIEW|E|SavedReview|Review sign-ins from a saved Security.csv without a scan|Offline|25'
+   'DIRECTORY AND INFRASTRUCTURE|T|DirectoryAudit|Selected OU, GPO permissions and recent DC changes|LAN|30'
+   'DIRECTORY AND INFRASTRUCTURE|A|ActiveDirectory|All DCs: replication, SYSVOL, FRS and DFSR|LAN|31'
+   'DIRECTORY AND INFRASTRUCTURE|3|Domain|Membership and Group Policy troubleshooting|LAN|32'
+   'DIRECTORY AND INFRASTRUCTURE|2|Combined|Windows assessment plus domain and Group Policy|LAN|33'
+   'DIRECTORY AND INFRASTRUCTURE|5|VMware|ESXi and vCenter sign-ins and VM activity|LAN|34'
+   'MIGRATION AND PATCHING|M|Migration|DHCP readiness, backup, preview and restore|Wizard|40'
+   'MIGRATION AND PATCHING|P|Patches|Check missing updates and export patch request|Offline|41'
+   'MIGRATION AND PATCHING|K|Pack|Download Microsoft updates for a saved request|Online|42'
+   'MIGRATION AND PATCHING|V|VerifyPack|Verify downloaded updates against this computer|Offline|43'
+   'PREPARATION AND SUPPORT|9|Prepare|Choose downloads, refresh Ready or get WMF 5.1|Online|50'
+   'PREPARATION AND SUPPORT|7|Update|Update Kavosh, manage offline tools and RSAT|Menu|51'
+   'PREPARATION AND SUPPORT|6|Check|Verify Windows platform, prerequisites and files|Read|52'
+   'REPORTS AND LOGS|D|Dashboard|Rebuild and open bilingual report index|Local|60'
+   'REPORTS AND LOGS|R|Reports|Open reports by date and type|Read|61'
+   'REPORTS AND LOGS|8|Status|Show recent activity and support log locations|Read|62'
   }
   Updates {
-   'PORTABLE KIT|A|Prepare|Prepare or refresh the complete kit|Online'
-   'PORTABLE KIT|I|Import|Copy last local offline kit into Ready|Local'
-   'PORTABLE KIT|1|Release|Check GitHub and offer update if newer|Online'
-   'PORTABLE KIT|W|Catalog|Download Microsoft offline update catalog|Online'
-   'PORTABLE KIT|C|Trust|Download trusted and blocked root lists|Online'
-   'PORTABLE KIT|Z|Export|Export CA-only ZIP|Local'
-   'SECURITY TOOLS|2|ClamAV|Download ClamAV engine and definitions|Online'
-   'SECURITY TOOLS|3|Explorer|Download Process Explorer|Online'
-   'SECURITY TOOLS|7|Scanners|Get Autorunsc, Safety Scanner and Defender data|Online'
-   'SECURITY TOOLS|6|OpenExplorer|Open Process Explorer for manual image review|Manual'
-   'SECURITY TOOLS|8|OpenScanner|Open Safety Scanner (can remove files)|Change'
-   'THIS COMPUTER|4|Defender|Update Defender intelligence|Change'
-   'THIS COMPUTER|R|RSAT|Install RSAT through Windows servicing|Change'
-   'THIS COMPUTER|5|Requirements|Check installed tools and dependencies|Read'
-   'THIS COMPUTER|9|VMware|Check ESXi SSH and vCenter prerequisites|Read'
+   'PACKAGE PREPARATION|S|SelectDownloads|Choose specific downloads and WMF installers|Online|10'
+   'PACKAGE PREPARATION|A|Prepare|Refresh complete Ready kit and catalog|Online|11'
+   'PACKAGE PREPARATION|I|Import|Import previously approved local Ready kit|Local|12'
+   'PACKAGE PREPARATION|1|Release|Check GitHub and offer new release|Online|13'
+   'PACKAGE PREPARATION|W|Catalog|Refresh Microsoft offline patch catalog only|Online|14'
+   'PACKAGE PREPARATION|C|Trust|Refresh trusted and disallowed root lists|Online|15'
+   'PACKAGE PREPARATION|Z|Export|Export CA snapshot ZIP without scanners|Local|16'
+   'SECURITY TOOLS|2|ClamAV|Refresh ClamAV engine and definitions|Online|20'
+   'SECURITY TOOLS|3|Explorer|Download Microsoft Process Explorer|Online|21'
+   'SECURITY TOOLS|7|Scanners|Refresh Autorunsc, Safety Scanner and Defender data|Online|22'
+   'SECURITY TOOLS|6|OpenExplorer|Open Process Explorer for manual signature review|Manual|23'
+   'SECURITY TOOLS|8|OpenScanner|Launch Safety Scanner, which can remove files|Change|24'
+   'THIS COMPUTER|4|Defender|Update local Defender intelligence|Change|30'
+   'THIS COMPUTER|R|RSAT|Install RSAT through Windows servicing|Change|31'
+   'THIS COMPUTER|5|Requirements|Inspect installed tools and dependencies|Read|32'
+   'THIS COMPUTER|9|VMware|Check ESXi SSH and vCenter prerequisites|Read|33'
   }
   Migration {
-   'WINDOWS SERVICES|1|DHCP|DHCP - local backup, preview, restore and rollback|Wizard'
+   'WINDOWS SERVICES|1|DHCP|DHCP Server - check, backup, test, restore or roll back|Wizard|10'
   }
+
  }
  $seen=@{}
  foreach($line in $rows){
   $p=$line.Split('|')
-  if($p.Count -ne 5 -or $p[1] -in 'B','Q','?' -or $seen.ContainsKey($p[1])){throw "Invalid $Page menu definition."}
-  $seen[$p[1]]=$true
-  [pscustomobject]@{Group=$p[0];Key=$p[1];Action=$p[2];Label=$p[3];Impact=$p[4]}
+  if($p.Count -ne 6 -or $p[5] -notmatch '^\d{2}$' -or $seen.ContainsKey($p[5]) -or $p[1] -in 'B','Q','?' -or $seen.ContainsKey($p[1])){throw "Invalid $Page menu definition."}
+  $seen[$p[1]]=$true;$seen[$p[5]]=$true
+  [pscustomobject]@{Group=$p[0];Key=$p[1];Action=$p[2];Label=$p[3];Impact=$p[4];Number=$p[5]}
  }
 }
 function Read-KavoshPage($Page,$Root){
@@ -59,7 +65,7 @@ function Read-KavoshPage($Page,$Root){
  while($true){
   Write-Host "`nKavosh | $title" -ForegroundColor Cyan
   if($Page -eq 'Home'){
-   Write-Host "Reports: $Root\Report  |  R opens report history" -ForegroundColor Cyan
+   Write-Host "Reports: $Root\Report  |  61 opens report history. Single-key shortcuts are in parentheses." -ForegroundColor Cyan
    try{
     $recent=Get-ReportHistory $Root|Select-Object -First 1
     if($recent){Write-Host "Latest accessible report: $($recent.Path)" -ForegroundColor Green}
@@ -69,26 +75,26 @@ function Read-KavoshPage($Page,$Root){
    Write-Host "$env:COMPUTERNAME | Kit $kit | Catalog $cat | Files checked at use"
   }
   if($Page -eq 'Updates' -and (Test-Path -LiteralPath "$Root\Ready\Field.csv")){
-   Write-Host 'With Ready present, 2, 3, 7 and C refresh the entire kit.' -ForegroundColor Yellow
+   Write-Host 'With Ready present, selective updates reuse the other verified files.' -ForegroundColor Yellow
   }
   $section=''
   foreach($r in $routes){
    if($r.Group -ne $section){$section=$r.Group;Write-Host "  $section" -ForegroundColor DarkCyan}
    $color=if($r.Impact -eq 'Change'){'Yellow'}else{'Gray'}
-   Write-Host ('  {0,-2}  {1,-51} [{2}]' -f $r.Key,$r.Label,$r.Impact) -ForegroundColor $color
+   Write-Host ('  {0,-2} ({3})  {1,-55} [{2}]' -f $r.Number,$r.Label,$r.Impact,$r.Key) -ForegroundColor $color
   }
-  $answer=if($Page -eq 'Home'){Read-Host 'Select [6]  |  ? Help  |  Q Exit'}else{Read-Host 'Select  |  ? Help  |  B or Enter Back'}
+  $answer=if($Page -eq 'Home'){Read-Host 'Select [52]  |  ? Help  |  Q Exit'}else{Read-Host 'Select  |  ? Help  |  B or Enter Back'}
   if($null -eq $answer -or $answer -in 'Q','B'){return}
   $answer=$answer.Trim()
   if(!$answer){if($Page -eq 'Home'){$answer='6'}else{return}}
   if($answer -eq '?'){
    Write-Host 'Local uses this host. LAN can contact internal systems. Online needs internet.'
    Write-Host 'Change can modify this host. Check the target before confirming.'
-   Write-Host '9 prepares all tools. 7 > W refreshes only the catalog. P checks patches offline.'
+   Write-Host '50 opens the checklist. 51 then 14 updates only the catalog. 41 checks patches offline.'
    Write-Host 'Review support logs with 8. Transfer private evidence only over approved channels.'
    continue
   }
-  $row=$routes|Where-Object Key -eq $answer
+  $row=$routes|Where-Object {$_.Key -eq $answer -or $_.Number -eq $answer}
   if($row){return $row}
   Write-Host 'Invalid selection. Choose a listed key.' -ForegroundColor Yellow
  }

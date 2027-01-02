@@ -74,7 +74,7 @@ function Save-DhcpSet($State,$Kind){
  Write-Operation 'Saving a separate Windows DHCP database backup'
  Backup-DhcpServer -Path $native -ErrorAction Stop -WarningVariable +warnings
  Write-Data "$dir\Server.json" $State
- Write-Data "$dir\Index.json" ([ordered]@{Schema=1;Kind=$Kind;Version='1.0.0';CapturedUTC=[datetime]::UtcNow.ToString('o');Scopes=$scopes;Warnings=@($warnings|ForEach-Object {[string]$_})})
+ Write-Data "$dir\Index.json" ([ordered]@{Schema=1;Kind=$Kind;Version='1.1.0';CapturedUTC=[datetime]::UtcNow.ToString('o');Scopes=$scopes;Warnings=@($warnings|ForEach-Object {[string]$_})})
  $inventory=@(Get-Inventory $dir)
  $inventory|Export-Csv -LiteralPath "$dir\Manifest.csv" -NoTypeInformation -Encoding UTF8
  $set=Test-BackupSet $dir

@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param([Parameter(Mandatory=$true)]$Build)
 $ErrorActionPreference='Stop'
-$root="$Build\KavoshSuite-5.1.0"
+$root="$Build\KavoshSuite-5.2.0"
 $src="$Build\components\source\Kavosh"
 $cmd="$env:SystemRoot\System32\cmd.exe"
 $work=Join-Path $env:TEMP ('Kavosh policy '+[guid]::NewGuid().ToString('N'))

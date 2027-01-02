@@ -76,7 +76,7 @@ function Save-View($Folder,$Name,$State,$Set=$null,$Plan=$null,$Result=$null){
    foreach($n in $notes){"<p dir='ltr'>$(esc $n)</p>"}
    "<p>$(tr 'Counts are based on exported XML. A dash means not measured. Keep this report private.' 'تعدادها از XML خروجی خوانده شده‌اند. خط تیره یعنی اندازه‌گیری نشده است. گزارش را محرمانه نگه دارید.')</p>"
   )
-  $html="<!doctype html><html lang='$lang' dir='$dir'><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><meta http-equiv='Content-Security-Policy' content=""default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'""><title>$title</title><style>body{font:16px/1.65 Tahoma,Arial;background:#edf3f7;color:#15304a;margin:auto;max-width:1060px;padding:3vw}header{background:#102e48;color:white;border-radius:16px;padding:22px;font-size:23px}img{background:white;border-radius:12px;padding:6px;vertical-align:middle}main{background:white;border-radius:16px;padding:22px;margin-top:18px;overflow:auto}h2{color:$color}table{border-collapse:collapse;width:100%}td,th{padding:9px;text-align:start;border-bottom:1px solid #dae5ef}th{background:#ebf4f4}p{overflow-wrap:anywhere}</style><header><img width='48' src='data:image/svg+xml;base64,$logo' alt='Kavosh'> $title · 1.0.0 · $(esc $Name)</header><main>$($body -join [environment]::NewLine)</main></html>"
+  $html="<!doctype html><html lang='$lang' dir='$dir'><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><meta http-equiv='Content-Security-Policy' content=""default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'""><title>$title</title><style>body{font:16px/1.65 Tahoma,Arial;background:#edf3f7;color:#15304a;margin:auto;max-width:1060px;padding:3vw}header{background:#102e48;color:white;border-radius:16px;padding:22px;font-size:23px}img{background:white;border-radius:12px;padding:6px;vertical-align:middle}main{background:white;border-radius:16px;padding:22px;margin-top:18px;overflow:auto}h2{color:$color}table{border-collapse:collapse;width:100%}td,th{padding:9px;text-align:start;border-bottom:1px solid #dae5ef}th{background:#ebf4f4}p{overflow-wrap:anywhere}</style><header><img width='48' src='data:image/svg+xml;base64,$logo' alt='Kavosh'> $title · 1.1.0 · $(esc $Name)</header><main>$($body -join [environment]::NewLine)</main></html>"
   [io.file]::WriteAllText("$Folder\$Name$suffix",$html,[text.utf8encoding]::new($false))
  }
  Write-Operation "Reports: $Folder\$Name.html and $Name.fa.html"
@@ -121,23 +121,26 @@ function Select-Plan($Set,$State){
  New-DhcpPlan $Set $State $mode $ids
 }
 function Show-DhcpMenu {
- Write-Host "Kavosh | DHCP migration 1.0.0 | LOCAL host $env:COMPUTERNAME" -ForegroundColor Cyan
+ Write-Host "Kavosh | DHCP migration 1.1.0 | LOCAL host $env:COMPUTERNAME" -ForegroundColor Cyan
  Write-Host @'
  BOTH SERVERS
-  1  Check role, service, static IP, AD and scope health [Read + AD lookup]
+  10 (1)  Check role, service, static IP, AD and scope health [Read + AD lookup]
  SOURCE
-  2  Back up live settings, scopes, reservations, leases and database [Files]
-  F  Capture final backup after you isolate clients [Does not stop DHCP]
+  20 (2)  Back up live settings, scopes, reservations, leases and database [Files]
+  21 (F)  Capture final backup after you isolate clients [Does not stop DHCP]
  DESTINATION
-  3  Install local DHCP Server role and management tools [Change]
-  4  Choose a backup and preview import conflicts and scope selection [Read]
-  5  Save recovery point, import into empty DHCP and compare [Change]
-  6  Compare local DHCP with a backup and list differences [Read]
+  30 (3)  Install local DHCP Server role and management tools [Change]
+  31 (4)  Choose a backup and preview import conflicts and scope selection [Read]
+  32 (5)  Save recovery point, import into empty DHCP and compare [Change]
+  33 (6)  Compare local DHCP with a backup and list differences [Read]
  RECOVERY
-  7  Replace this host's DHCP database from its recovery point [Change]
+  40 (7)  Replace this host's DHCP database from its recovery point [Change]
   ?  Transfer instructions and cutover checks    B or Enter  Back
 '@
- Read-Host 'Choose 1-7, F, ? or B'
+ $choice=Read-Host 'Choose a two-digit action, ? help, Enter or B back'
+ $aliases=@{'10'='1';'20'='2';'21'='F';'30'='3';'31'='4';'32'='5';'33'='6';'40'='7'}
+ if($choice -and $aliases[$choice]){return $aliases[$choice]}
+ return $choice
 }
 function Invoke-DhcpStep($Key){
  $folder=New-ReportFolder $script:Library DHCP

@@ -1,8 +1,8 @@
 ﻿#requires -Version 5.1
-# Kavosh Windows Suite 5.1.0
+# Kavosh Windows Suite 5.2.0
 [CmdletBinding()]
 param(
- [ValidateSet('Menu','Compliance','Watch','ActiveDirectory','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration','Reports','Patches','Health','Pack','VerifyPack','Dashboard')][string]$Action='Menu',
+ [ValidateSet('Menu','SavedReview','SignIns','DirectoryAudit','NetworkApps','Compliance','Watch','ActiveDirectory','Check','Host','Combined','Domain','Trust','VMware','Update','Status','Prepare','Offline','Forensic','Migration','Reports','Patches','Health','Pack','VerifyPack','Dashboard')][string]$Action='Menu',
  [ValidateSet('Quick','Deep')][string]$Profile='Quick',
  [ValidateRange(1,365)][int]$Days,
  [ValidateRange(16,32768)][int]$LogBudgetMB=512,
@@ -37,7 +37,7 @@ try{
  if($Action -eq 'Status'){Show-RunStatus -Follow:$Follow;exit 0}
  if($Follow){throw 'Use -Follow with -Action Status.'}
 $menu=$Action -eq 'Menu' -or $ResumeMenu
-Write-Host 'Kavosh Windows Suite 5.1.0' -ForegroundColor Cyan
+Write-Host 'Kavosh Windows Suite 5.2.0' -ForegroundColor Cyan
 . "$base\Modules\Menu.ps1"
 if($Action -eq 'Migration'){Show-ServiceMigration $base;exit 0}
 if($Action -eq 'Menu'){
@@ -59,15 +59,64 @@ Start-KavoshDisplay $Action $script:TraceFile
 Enter-RunStep $Action
 . "$base\Modules\Suite.ps1"
 . "$base\Modules\Portable.ps1"
+. "$base\Modules\Downloads.ps1"
 . "$base\Modules\PatchOps.ps1"
 . "$base\Modules\Dashboard.ps1"
+if($Action -in 'SavedReview','SignIns','DirectoryAudit','NetworkApps'){
+ Test-SuiteFiles $base -InventoryOnly
+ . "$base\Modules\DirectoryHealth.ps1"
+ . "$base\Modules\IncidentReview.ps1"
+ $scope=$null;$scan=$false
+ if($Action -eq 'SavedReview'){
+  $saved=(Read-Host 'Local path to Host\08_Timeline\Security.csv (Enter cancels)').Trim('"')
+  if(!$saved){$script:ExitStatus=0;exit 0}
+ }
+ $admin=([security.principal.windowsprincipal][security.principal.windowsidentity]::GetCurrent()).IsInRole([security.principal.windowsbuiltinrole]::Administrator)
+ if(!$admin -and $Action -ne 'SavedReview'){Write-Warning 'Access can be incomplete. Use an authorized elevated console for Security logs and protected processes.'}
+ if($Action -eq 'DirectoryAudit'){
+  Write-Host 'Read an authorized OU and its policy links with the current domain account. RSAT is required.'
+  $scope=Get-ApprovedOU
+  if(!$scope){$script:ExitStatus=0;exit 0}
+ }
+ if(!$Days){$Days=if($Action -eq 'SignIns'){1}else{7}}
+ if($menu -and $Action -ne 'SavedReview'){
+  do{$n=Read-Host "History in days, 1-365 [$Days] or B back"}until(!$n -or $n -eq 'B' -or ($n -match '^\d{1,3}$' -and [int]$n -in 1..365))
+  if($n -eq 'B'){$script:ExitStatus=0;exit 0}
+  if($n){$Days=[int]$n}
+ }
+ if($Action -eq 'NetworkApps'){
+  $scan=$Mode -ne 'Evidence'
+  if($menu){
+   Write-Host 'Windows may contact certificate services. ClamAV requires approved Ready. No automatic cleanup.'
+   do{$v=Read-Host '1 signatures + Defender history, 2 add ClamAV images, 3 add loaded modules [1], B back'}until($v -in '1','2','3','B','' -or $null -eq $v)
+   if($v -eq 'B'){$script:ExitStatus=0;exit 0}
+   $scan=$v -in '2','3';$Profile=if($v -eq '3'){'Deep'}else{'Quick'}
+  }
+ }
+ $reportPath=New-ReportFolder $base $Action
+ $incident=New-Incident
+ try{
+  switch($Action){
+   SavedReview {Show-SavedReview $incident $saved}
+   SignIns {Show-SignInReview $incident $Days}
+   DirectoryAudit {Get-DirectoryAudit $incident $scope $Days $reportPath $base}
+   NetworkApps {Get-NetworkReview $incident $base $reportPath $Days $Profile $scan $ApprovalFile}
+  }
+ }catch{
+  Add-Source $incident $env:COMPUTERNAME $Action Unknown $_.Exception.Message
+  Write-Warning "Incomplete $Action. See Sources.csv."
+ }
+ $script:ExitStatus=Save-Incident $incident $reportPath $Action $(if($Action -eq 'SavedReview'){'Archive'}else{$env:COMPUTERNAME})
+ exit $script:ExitStatus
+}
 if($Action -eq 'Compliance'){
  Test-SuiteFiles $base -InventoryOnly
  . "$base\Modules\Posture.ps1"
  Write-Host 'Read-only screening. Local policy export needs administrator rights. No password values are collected.'
  Write-Host 'Suggested thresholds only. Domain queries require Microsoft RSAT and authorized network access.'
  if($menu){
-  do{$choice=Read-Host 'Q local Quick, D local Deep, G Deep + domain default and fine-grained policies, B back [Q]'}until($choice -in 'Q','D','G','B','')
+  do{$choice=Read-Host '1 (Q) local Quick, 2 (D) local Deep, 3 (G) Deep with domain policies, B back [1]'}until($choice -in '1','2','3','Q','D','G','B','' -or $null -eq $choice)
+  if($choice -in '1','2','3'){$choice=@{'1'='Q';'2'='D';'3'='G'}[$choice]}
   if($choice -eq 'B'){$script:ExitStatus=0;exit 0}
   $Profile=if($choice -in 'G','D'){'Deep'}else{'Quick'}
   $IncludeDomain=$choice -eq 'G'
@@ -137,7 +186,8 @@ if($forensic){
  $hasKit=Test-Path -LiteralPath "$base\Field.csv" -PathType Leaf
 }
 if($Action -eq 'Prepare'){
- New-FieldKit $base
+ if($menu){$selected=@(Read-DownloadChoices $base);if($selected.Count){Start-DownloadSelection $base $selected}}
+ else{New-FieldKit $base}
  $script:ExitStatus=0
  exit 0
 }
@@ -228,7 +278,7 @@ if($forensic){
  if($hasKit){
   Enter-RunStep VerifyKit
   $pin=Confirm-FieldKit $base $ApprovalFile
-  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 5.1.0 release.'}
+  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.4.0'){throw 'This kit predates Forensic. Refresh with 9 on the connected PC. For evidence only use a clean 5.2.0 release.'}
  }else{Read-TransferIndex $base Package.csv}
  if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.7.0'){Write-Warning 'Older Ready kit. Extended forensic signals unavailable. Refresh with 9 on a connected PC.'}
  $Engine='ClamAV'
@@ -253,13 +303,13 @@ if($forensic){
 if($Action -eq 'Domain' -and ($Mode -ne 'Evidence' -or $OnlineUpdates -or $VerifyKB)){throw 'Use Combined or Host for antivirus or Windows Update options.'}
 [void](Get-LogSelections $ChannelHours ([datetime]::UtcNow))
 Write-RunEvent INFO Plan
-if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'5.1.0'){Write-Warning 'Older Ready engine. Refresh with 9 on a connected PC for endpoint and log capacity evidence.'}
+if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'5.2.0'){Write-Warning 'Older Ready engine. Refresh with 9 on a connected PC for endpoint and log capacity evidence.'}
 if([version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.8.0'){
  Write-Warning 'Older engine. Live scanner details and S/Y cancellation require a fresh 4.8.0 kit. Run 9 on the connected PC.'
 }
 Enter-RunStep CaseFolder
 if($Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.6.0'){
- Write-Warning 'Older kit. For replacement and bundle details run P from the 5.1.0 launcher or refresh the kit with 9.'
+ Write-Warning 'Older kit. For replacement and bundle details run P from the 5.2.0 launcher or refresh the kit with 9.'
 }
 $caseId=if($ResumeId){$ResumeId.Split('-')[-1]}else{[datetime]::UtcNow.ToString('yyyyMMddHHmmss')+[guid]::NewGuid().ToString('N').Substring(0,18)}
 $legacy=$Action -ne 'Domain' -and [version]([io.file]::ReadAllText("$base\Tool.json")|ConvertFrom-Json).Version -lt [version]'4.5.1'

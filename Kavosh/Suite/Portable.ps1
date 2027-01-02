@@ -112,7 +112,7 @@ function Get-RemoteMarker($Url){
   }finally{$response.Close()}
  }catch{Write-Host 'No reliable remote marker. A verified download is required.'}
 }
-function Sync-MicrosoftFiles($Tools,$Cache,$Prior,$Markers,[switch]$Explorer){
+function Sync-MicrosoftFiles($Tools,$Cache,$Prior,$Markers,[switch]$Explorer,[string[]]$Selected){
  $links=[ordered]@{
   'autorunsc64.exe'='https://download.sysinternals.com/files/Autoruns.zip'
   'msert.exe'='https://go.microsoft.com/fwlink/?LinkID=212732'
@@ -122,8 +122,11 @@ function Sync-MicrosoftFiles($Tools,$Cache,$Prior,$Markers,[switch]$Explorer){
  foreach($n in $links.Keys){
   $label='Refresh.'+$n
   Write-RunEvent START $label
-  $before=Get-RemoteMarker $links[$n]
-  if($Cache -and $before -and $before -ceq $Prior.Markers.$n){
+  $keep=$Selected.Count -and $(if($Explorer){'ProcessExplorer' -notin $Selected}else{$n -notin $Selected})
+  if($keep -and !$Cache){throw "No approved copy of $n. Select it for download."}
+  if($keep){Write-Host "Not checking for $n updates. Using previously approved bytes."}
+  $before=if($keep){$Prior.Markers.$n}else{Get-RemoteMarker $links[$n]}
+  if($keep -or ($Cache -and $before -and $before -ceq $Prior.Markers.$n)){
    $folder='Microsoft'
    $files=@($n,"$n.json")
    if($Explorer){
@@ -133,7 +136,7 @@ function Sync-MicrosoftFiles($Tools,$Cache,$Prior,$Markers,[switch]$Explorer){
    [void][io.directory]::CreateDirectory("$Tools\Optional\$folder")
    foreach($file in $files){[io.file]::Copy("$Cache\Optional\$folder\$file","$Tools\Optional\$folder\$file")}
    $Markers[$n]=$before
-   Write-Host "Current Microsoft file, using verified copy of $n."
+   Write-Host "Using verified copy of $n. Skipped downloads do not establish freshness."
    Write-RunEvent SKIP $label
   }else{
    if($Explorer){& "$Tools\Update-Kavosh.ps1" -Action ProcessExplorer | Out-Host}
@@ -256,7 +259,8 @@ function Complete-FieldKit($Program,$Tools,$Job,$Markers,$ReleaseHash){
  [io.file]::WriteAllText("$Job\Approval\Kavosh-Approval.txt",$digest)
  [io.directory]::Move($Program,"$Job\Ready")
 }
-function New-FieldKit($Source){
+function New-FieldKit($Source,[string[]]$Selected){
+ if(!$Selected.Count){$Selected=@('Release','Catalog','ProcessExplorer','autorunsc64.exe','msert.exe','mpam-fe.exe','TrustLists','ClamAV')}
  $ErrorActionPreference='Stop'
  Assert-PortableRoot $Source
  if(Test-Path -LiteralPath "$Source\Field.csv"){throw 'Prepare from the top-level application folder.'}
@@ -277,7 +281,10 @@ function New-FieldKit($Source){
    [void](Save-KavoshReceipt $oldPin)
    $prior=[io.file]::ReadAllText("$cache\Field.json")|ConvertFrom-Json
   }
- }catch{$cache=$null;Write-Warning 'Cannot verify previous cache. Fetching fresh files.'}
+ }catch{$cache=$null;Write-Warning 'Cannot verify previous cache. Unchecked tools will not be downloaded.'}
+ if(!$cache -and @('Release','ProcessExplorer','autorunsc64.exe','msert.exe','mpam-fe.exe','TrustLists','ClamAV'|Where-Object {$_ -notin $Selected}).Count){throw 'The approved cache is unavailable. Use the full kit on its preparation PC. No unchecked downloads were started.'}
+ if($cache -and 'ClamAV' -notin $Selected -and (Get-VerifiedClam $cache $oldPin).Stale){throw 'Saved ClamAV definitions are too old. Select ClamAV before refreshing Ready.'}
+ $markers['Requested']=$Selected
  $store=Get-LocalKavoshRoot
  if(![Environment]::Is64BitProcess -or [IO.DriveInfo]::new($store.Substring(0,1)).AvailableFreeSpace -lt 6GB){throw 'Use 64-bit Windows with at least 6 GiB free in the local profile.'}
  $job=(New-Item -ItemType Directory -Path "$store\$([datetime]::UtcNow.ToString('yyyyMMdd-HHmmss'))-$([guid]::NewGuid().ToString('N').Substring(0,6))").FullName
@@ -286,13 +293,20 @@ function New-FieldKit($Source){
  Write-Host 'Using temporary local storage until verification succeeds.'
  Write-Host 'Ignore intermediate work paths. Wait for READY before moving this application folder.'
  Write-Host 'Large downloads can take several minutes per file. Keep this window open.'
- Write-Host 'Downloading the security catalog, suite, Microsoft utilities, CTLs and ClamAV. No installation or scan of this computer.'
+ Write-Host 'Checking requested components only. No installation or scan of this computer.'
  Write-Host 'Microsoft terms: https://learn.microsoft.com/en-us/sysinternals/license-terms'
  [void][io.directory]::CreateDirectory($tools)
  Read-TransferIndex $Source 'Package.csv' $tools
  $tasks=[ordered]@{
-  Catalog={Save-SecurityCatalog $Source}
+  Catalog={if('Catalog' -in $Selected){Save-SecurityCatalog $Source}else{Write-Host 'Catalog unchanged.'}}
   Release={
+   if('Release' -notin $Selected){
+    if($prior.Version -notmatch '^\d+\.\d+\.\d+$' -or $prior.ReleaseSHA256 -notmatch '^[0-9a-f]{64}$'){throw 'Invalid cached release metadata.'}
+    Read-TransferIndex $cache Package.csv "$job\KavoshSuite-$($prior.Version)"
+    $markers['Suite']=$prior.ReleaseSHA256
+    Write-Host "Release $($prior.Version) kept. No GitHub check."
+    return
+   }
    $current=& "$tools\Update-Kavosh.ps1" -Action Check
    if(!$current.SHA256 -or [version]$current.Available -lt [version]$current.Installed -or ($prior -and [version]$current.Available -lt [version]$prior.Version)){throw 'Missing release metadata or older version. Check GitHub.'}
    if($cache -and $current.SHA256 -and $current.SHA256 -eq $prior.ReleaseSHA256 -and $current.Available -eq $prior.Version){
@@ -304,9 +318,10 @@ function New-FieldKit($Source){
    }
    $markers['Suite']=$current.SHA256
   }
-  ProcessExplorer={Sync-MicrosoftFiles $tools $cache $prior $markers -Explorer}
-  MicrosoftTools={Sync-MicrosoftFiles $tools $cache $prior $markers}
+  ProcessExplorer={Sync-MicrosoftFiles $tools $cache $prior $markers -Explorer -Selected $Selected}
+  MicrosoftTools={Sync-MicrosoftFiles $tools $cache $prior $markers -Selected $Selected}
   TrustLists={
+   if('TrustLists' -notin $Selected){Copy-ApprovedPart $cache $tools 'Optional/Trust';return}
    try{& "$tools\TrustTools.ps1" -Action Prepare}
    finally{
     foreach($log in Get-ChildItem -LiteralPath "$tools\Optional\Trust" -File -Filter '*.log' -ErrorAction SilentlyContinue){
@@ -315,7 +330,7 @@ function New-FieldKit($Source){
     }
    }
   }
-  ClamAV={& "$tools\Prepare-Offline.ps1" -SuitePreparation -ReuseFrom $cache}
+  ClamAV={if('ClamAV' -notin $Selected){Copy-ApprovedPart $cache $tools 'Offline';return};& "$tools\Prepare-Offline.ps1" -SuitePreparation -ReuseFrom $cache}
  }
  $failed=@()
  $i=0
@@ -520,6 +535,7 @@ function Show-KavoshUpdates($Base,$Root=$Base){
   if(!$route){return}
   $answer=$route.Key
   try{
+   if($answer -eq 'S'){$selected=@(Read-DownloadChoices $Root);if($selected.Count){Start-DownloadSelection $Root $selected};continue}
    if($answer -eq 'W'){Save-SecurityCatalog $Root;continue}
    if($answer -notin 'A','I','1','2','3','4','5','6','7','8','9','C','R','Z'){Write-Host 'Invalid choice.';continue}
    if($answer -in '4','R' -and (Read-Host 'Change this computer using Windows servicing? [Y/N]') -ne 'Y'){continue}
@@ -529,8 +545,8 @@ function Show-KavoshUpdates($Base,$Root=$Base){
    }
    if(Test-Path -LiteralPath "$Root\Ready\Field.csv"){
     if($answer -in '2','3','7','C'){
-     Write-Host 'Checking the full kit to keep all components consistent.'
-     New-FieldKit $Root
+     $parts=switch($answer){'2'{'ClamAV'} '3'{'ProcessExplorer'} '7'{'autorunsc64.exe';'msert.exe';'mpam-fe.exe'} 'C'{'TrustLists'}}
+     Start-DownloadSelection $Root @($parts)
      continue
     }
     if($answer -in '5','6','8','Z'){
